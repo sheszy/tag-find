@@ -75,3 +75,8 @@ The Electron and Capacitor scripts load a deployed HTTPS instance of this app.
 - A LAN HTTP URL is permitted only for Android development tests with `LOCATELLY_ALLOW_HTTP=1`.
 
 Do not expose secrets through `NEXT_PUBLIC_*` variables or commit `.env.local`.
+
+- new update - apply membership through payment with no ads, added also for the benefits with daily check ins, daily coins receivables, configure to add-on of pop up adds.
+
+- apply background: #00008B, with different themes, to sooth audience.
+

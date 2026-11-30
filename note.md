@@ -100,4 +100,4 @@ The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
 5. If push is configured, test opt-in/opt-out and a nearby alert with VAPID keys.
 6. Only after the Preview checks are good, promote/deploy Production and build any wrapper against that HTTPS URL.
 
-For implementation details and the current product limitations, see `README.md`.
+For implementation details and the current product limitations, see                                                               `README.md`.
