@@ -13,7 +13,16 @@ type ProfileRow = {
   coins: number;
   unlocked_items: string[];
   customizations: Record<string, string>;
+  theme_palette: string;
+  is_member: boolean;
+  membership_tier: string | null;
+  membership_expires_at: string | null;
+  last_checkin_date: string | null;
+  last_checkin_at: string | null;
+  checkin_streak: number;
 };
+
+const THEME_PALETTES = new Set(["blue", "green", "red", "yellow", "purple", "teal"]);
 
 function errorResponse(error: unknown) {
   const message = error instanceof Error ? error.message : "Could not load your Locatelly profile.";
@@ -25,7 +34,7 @@ function errorResponse(error: unknown) {
 async function loadProfile(userId: string): Promise<ProfileRow> {
   const query = new URLSearchParams({
     user_id: `eq.${userId}`,
-    select: "user_id,coins,unlocked_items,customizations",
+    select: "user_id,coins,unlocked_items,customizations,theme_palette,is_member,membership_tier,membership_expires_at,last_checkin_date,last_checkin_at,checkin_streak",
     limit: "1",
   });
   const rows = await supabaseRest<ProfileRow[]>(`tag_profiles?${query}`);
@@ -45,7 +54,19 @@ async function loadProfile(userId: string): Promise<ProfileRow> {
 export async function GET(request: Request) {
   try {
     const user = await requireSupabaseUser(request);
-    const profile = await loadProfile(user.id);
+    const storedProfile = await loadProfile(user.id);
+    const now = Date.now();
+    const activeMember = storedProfile.is_member
+      && (!storedProfile.membership_expires_at || Date.parse(storedProfile.membership_expires_at) > now);
+    const nextCheckinAt = storedProfile.last_checkin_at
+      ? new Date(Date.parse(storedProfile.last_checkin_at) + 24 * 60 * 60 * 1000).toISOString()
+      : null;
+    const profile = {
+      ...storedProfile,
+      is_member: activeMember,
+      next_checkin_at: nextCheckinAt,
+      checkin_available: activeMember && (!nextCheckinAt || Date.parse(nextCheckinAt) <= now),
+    };
     return NextResponse.json({ user, profile });
   } catch (error) {
     return errorResponse(error);
@@ -53,7 +74,7 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  let body: { action?: unknown; cosmeticId?: unknown };
+  let body: { action?: unknown; cosmeticId?: unknown; palette?: unknown };
   try {
     const parsed: unknown = await request.json();
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -62,6 +83,25 @@ export async function PATCH(request: Request) {
     body = parsed as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  if (body.action === "theme_palette") {
+    if (typeof body.palette !== "string" || !THEME_PALETTES.has(body.palette)) {
+      return NextResponse.json({ error: "Choose a valid theme palette." }, { status: 400 });
+    }
+    try {
+      const user = await requireSupabaseUser(request);
+      const query = new URLSearchParams({ user_id: `eq.${user.id}`, select: "theme_palette" });
+      const rows = await supabaseRest<Array<{ theme_palette: string }>>(`tag_profiles?${query}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ theme_palette: body.palette, updated_at: new Date().toISOString() }),
+      });
+      if (!rows[0]) throw new Error("Your Locatelly profile could not be updated.");
+      return NextResponse.json({ profile: rows[0] });
+    } catch (error) {
+      return errorResponse(error);
+    }
   }
 
   if (
