@@ -18,8 +18,12 @@ export default function AuthCallback() {
           callbackUrl.searchParams.get("error_description") ||
           callbackUrl.searchParams.get("error");
         const code = callbackUrl.searchParams.get("code");
-        const codeVerifier = sessionStorage.getItem("locatelly_google_code_verifier");
+        const codeVerifier =
+          localStorage.getItem("locatelly_google_code_verifier") ||
+          sessionStorage.getItem("locatelly_google_code_verifier");
         window.history.replaceState(null, "", "/auth/callback");
+        localStorage.removeItem("locatelly_google_code_verifier");
+        sessionStorage.removeItem("locatelly_google_code_verifier");
         if (providerError) throw new Error(providerError);
         if (!code || !codeVerifier) {
           throw new Error("The Google sign-in session expired. Please try again.");
@@ -41,9 +45,9 @@ export default function AuthCallback() {
           ...result.session,
           expiresAt: Date.now() + expiresIn * 1000,
         }));
-        sessionStorage.removeItem("locatelly_google_code_verifier");
         window.location.replace("/");
       } catch (error) {
+        localStorage.removeItem("locatelly_google_code_verifier");
         sessionStorage.removeItem("locatelly_google_code_verifier");
         setHasError(true);
         setMessage(error instanceof Error ? error.message : "Could not finish Google sign-in.");

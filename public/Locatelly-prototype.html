@@ -2025,6 +2025,14 @@
             }
         }
 
+        window.addEventListener('storage', event => {
+            if (event.key !== null && event.key !== 'locatelly_account_session') return;
+            accountSession = loadAccountSession();
+            void initializeAccount().then(() => {
+                if (accountSession) activatePrototypeApp();
+            });
+        });
+
         async function handleAccountAuth(event) {
             event.preventDefault();
             const form = event.currentTarget;
@@ -2081,7 +2089,8 @@
                 const verifier = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
                 const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
                 const codeChallenge = encodeBase64Url(new Uint8Array(digest));
-                sessionStorage.setItem('locatelly_google_code_verifier', verifier);
+                localStorage.setItem('locatelly_google_code_verifier', verifier);
+                sessionStorage.removeItem('locatelly_google_code_verifier');
 
                 const response = await fetch('/api/account/auth', {
                     method: 'POST',
@@ -2099,6 +2108,7 @@
 
                 window.top.location.assign(result.authorizationUrl);
             } catch (error) {
+                localStorage.removeItem('locatelly_google_code_verifier');
                 sessionStorage.removeItem('locatelly_google_code_verifier');
                 feedback.textContent = error.message || 'Could not start Google sign-in.';
             }
