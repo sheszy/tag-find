@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -8,6 +9,7 @@ type InstallPromptEvent = Event & {
 };
 
 export function PrototypeFrame({ src }: { src: string }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const installPromptRef = useRef<InstallPromptEvent | null>(null);
@@ -59,10 +61,20 @@ export function PrototypeFrame({ src }: { src: string }) {
       if (
         event.origin !== window.location.origin
         || event.source !== frameRef.current?.contentWindow
-        || event.data?.type !== "locatelly-install-request"
       ) {
         return;
       }
+
+      if (event.data?.type === "locatelly-pull-refresh") {
+        router.refresh();
+        frameRef.current?.contentWindow?.postMessage(
+          { type: "locatelly-pull-refresh-complete" },
+          window.location.origin,
+        );
+        return;
+      }
+
+      if (event.data?.type !== "locatelly-install-request") return;
 
       const prompt = installPromptRef.current;
       if (!prompt) {
@@ -89,7 +101,7 @@ export function PrototypeFrame({ src }: { src: string }) {
       window.removeEventListener("appinstalled", handleInstalled);
       window.removeEventListener("message", handleMessage);
     };
-  }, []);
+  }, [router]);
 
   return (
     <div className="frame-shell" aria-busy={loading}>

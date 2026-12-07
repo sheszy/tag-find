@@ -22,7 +22,7 @@ type ProfileRow = {
   checkin_streak: number;
 };
 
-const THEME_PALETTES = new Set(["blue", "green", "red", "yellow", "purple", "teal"]);
+const THEME_PALETTES = new Set(["blue", "green", "red", "yellow", "purple", "teal", "black", "white"]);
 
 function errorResponse(error: unknown) {
   const message = error instanceof Error ? error.message : "Could not load your Locatelly profile.";

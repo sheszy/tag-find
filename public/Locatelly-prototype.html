@@ -6,7 +6,7 @@
     <title>Locatelly - Lost &amp; Found</title>
     <script>
         (() => {
-            const allowed = ['blue', 'green', 'red', 'yellow', 'purple', 'teal'];
+            const allowed = ['blue', 'green', 'red', 'yellow', 'purple', 'teal', 'black', 'white'];
             try {
                 const palette = localStorage.getItem('locatelly_theme_palette');
                 document.documentElement.dataset.themePalette = allowed.includes(palette) ? palette : 'blue';
@@ -77,6 +77,136 @@
         .modal-overlay.is-open > div { opacity: 1; transform: translateY(0) scale(1); }
         .toast-enter { animation: toast-enter 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
         .view-enter { animation: view-enter 260ms ease-out both; }
+        .pull-refresh-indicator {
+            position: fixed;
+            top: 0;
+            left: 50%;
+            z-index: 130;
+            display: flex;
+            align-items: center;
+            gap: .65rem;
+            padding: .55rem .85rem;
+            border: 3px solid #fff;
+            background: #00008b;
+            color: #fff;
+            font: 9px 'Press Start 2P', monospace;
+            box-shadow: 4px 4px 0 #10234f;
+            pointer-events: none;
+            opacity: 0;
+            transform: translate(-50%, -130%);
+            transition: transform 220ms cubic-bezier(.2,.8,.2,1), opacity 150ms ease;
+            white-space: nowrap;
+        }
+        .pull-refresh-indicator.is-visible { opacity: 1; }
+        .pull-refresh-indicator.is-refreshing .pixel-refresh-glass { animation: pixel-radar-spin 700ms steps(8) infinite; }
+        .pixel-refresh-glass {
+            position: relative;
+            width: 1.15rem;
+            height: 1.15rem;
+            border: 3px solid currentColor;
+            image-rendering: pixelated;
+        }
+        .pixel-refresh-glass::after {
+            position: absolute;
+            right: -.45rem;
+            bottom: -.3rem;
+            width: .55rem;
+            height: 3px;
+            background: currentColor;
+            content: "";
+            transform: rotate(45deg);
+            transform-origin: left center;
+        }
+        @keyframes pixel-radar-spin { to { transform: rotate(360deg); } }
+        .pixel-intro {
+            position: fixed;
+            inset: 0;
+            z-index: 125;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            background: #00008b;
+            color: #fff;
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 520ms ease, transform 520ms cubic-bezier(.2,.8,.2,1), visibility 520ms;
+            pointer-events: none;
+        }
+        .pixel-intro.is-finished { opacity: 0; transform: scale(1.06); visibility: hidden; }
+        .pixel-intro-scene { position: relative; width: min(100%, 34rem); height: 12rem; overflow: hidden; }
+        .pixel-intro-title {
+            position: absolute;
+            top: 1rem;
+            left: 50%;
+            width: max-content;
+            color: #fff;
+            font: 11px 'Press Start 2P', monospace;
+            transform: translateX(-50%);
+        }
+        .pixel-detective {
+            position: absolute;
+            bottom: 1.25rem;
+            left: -5rem;
+            width: 4rem;
+            height: 5rem;
+            animation: detective-walk 1.65s cubic-bezier(.35,.05,.65,1) forwards;
+        }
+        .pixel-detective .detective-head {
+            position: absolute;
+            top: .65rem;
+            left: 1rem;
+            width: 2rem;
+            height: 1.65rem;
+            background: #fbbf24;
+            box-shadow: 0 -.5rem 0 #7c2d12, .5rem -.5rem 0 #7c2d12, -.25rem 1rem 0 #7c2d12;
+        }
+        .pixel-detective .detective-hat {
+            position: absolute;
+            top: .25rem;
+            left: .65rem;
+            width: 2.7rem;
+            height: .45rem;
+            background: #fbbf24;
+            box-shadow: .45rem -.4rem 0 #fbbf24;
+        }
+        .pixel-detective .detective-body {
+            position: absolute;
+            top: 2.45rem;
+            left: .8rem;
+            width: 2.4rem;
+            height: 1.35rem;
+            background: #38bdf8;
+            box-shadow: -.45rem .25rem 0 #38bdf8, .45rem .25rem 0 #38bdf8;
+        }
+        .pixel-detective .detective-legs {
+            position: absolute;
+            top: 3.8rem;
+            left: 1rem;
+            width: .65rem;
+            height: .85rem;
+            background: #e2e8f0;
+            box-shadow: 1.25rem 0 0 #e2e8f0;
+            animation: detective-legs 180ms steps(2) infinite alternate;
+        }
+        .pixel-detective .detective-glass {
+            position: absolute;
+            top: 1.55rem;
+            right: -.25rem;
+            width: 1.25rem;
+            height: 1.25rem;
+            border: 4px solid #fff;
+            border-radius: 50%;
+            box-shadow: .65rem .65rem 0 -3px #fbbf24;
+            animation: glass-bounce 450ms ease-in-out infinite alternate;
+        }
+        .pixel-intro-sparkle { position: absolute; width: .45rem; height: .45rem; background: #fcd34d; box-shadow: .45rem 0 #fcd34d, 0 .45rem #fcd34d, .45rem .45rem #fcd34d; animation: sparkle-pop 800ms steps(2) infinite alternate; }
+        .pixel-intro-sparkle:nth-child(2) { top: 5rem; left: 68%; }
+        .pixel-intro-sparkle:nth-child(3) { top: 7rem; left: 85%; animation-delay: 180ms; }
+        .pixel-intro-sparkle:nth-child(4) { top: 4.3rem; left: 44%; animation-delay: 350ms; }
+        @keyframes detective-walk { 0% { transform: translateX(0) translateY(0); } 35% { transform: translateX(32vw) translateY(-.35rem); } 68% { transform: translateX(64vw) translateY(0); } 100% { transform: translateX(calc(100vw + 6rem)) translateY(-.25rem); } }
+        @keyframes detective-legs { to { transform: translateX(.2rem); } }
+        @keyframes glass-bounce { to { transform: translateY(-.3rem) rotate(12deg); } }
+        @keyframes sparkle-pop { to { opacity: .35; transform: scale(.65) rotate(45deg); } }
         @keyframes card-enter {
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
@@ -213,7 +343,7 @@
         button, a { min-width: 48px; }
         input, textarea, select { font-size: max(16px,1em); }
         summary { display: flex; min-height: 48px; align-items: center; justify-content: center; }
-        @media (max-width: 767px) {
+        @media (max-width: 1023px) {
             .modal-overlay { align-items: flex-start; overflow-y: auto; }
             .modal-overlay > div {
                 max-height: calc(100dvh - 2rem);
@@ -323,6 +453,9 @@
             font-weight: 600;
             white-space: nowrap;
         }
+        @media (min-width: 1024px) and (max-width: 1199px) {
+            .app-brand-tagline { display: none; }
+        }
         .app-nav-tab:hover { background: #f1f5f9; color: #0f172a; }
         .app-nav-tab.is-active { background: #ecfdf5; color: #047857; }
         .app-menu-panel {
@@ -417,7 +550,7 @@
             }
             .app-mobile-tabbar .app-nav-tab i { font-size: 1rem; }
         }
-        @media (min-width: 768px) {
+        @media (min-width: 1024px) {
             .app-mobile-tabbar { display: none; }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -452,6 +585,8 @@
         html[data-theme-palette="yellow"] { --pixel-paper: #78350f; --pixel-accent: #fcd34d; --pixel-green: #fbbf24; }
         html[data-theme-palette="purple"] { --pixel-paper: #3b0764; --pixel-accent: #d8b4fe; --pixel-green: #c084fc; }
         html[data-theme-palette="teal"] { --pixel-paper: #134e4a; --pixel-accent: #5eead4; --pixel-green: #2dd4bf; }
+        html[data-theme-palette="black"] { --pixel-paper: #09090b; --pixel-panel: #18181b; --pixel-ink: #e2e8f0; --pixel-accent: #a1a1aa; --pixel-green: #d4d4d8; color-scheme: dark; }
+        html[data-theme-palette="white"] { --pixel-paper: #f8fafc; --pixel-panel: #fff; --pixel-ink: #10234f; --pixel-accent: #1d4ed8; --pixel-green: #1d4ed8; color-scheme: light; }
         html, body { background: var(--pixel-paper); }
         body {
             font-family: 'Inter', sans-serif;
@@ -492,6 +627,65 @@
         #view-shop .shop-item { border: 2px solid var(--pixel-ink); background: var(--pixel-panel); box-shadow: var(--pixel-shadow); padding: 1rem; }
         .skin-neon { --pixel-green: #22d3ee; }
         .skin-sunset { --pixel-green: #fb923c; }
+        html[data-theme-palette="black"] body { color: #fff !important; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px); }
+        html[data-theme-palette="black"] .bg-white,
+        html[data-theme-palette="black"] .bg-slate-50,
+        html[data-theme-palette="black"] .bg-slate-100,
+        html[data-theme-palette="black"] .welcome-card,
+        html[data-theme-palette="black"] .app-menu-panel,
+        html[data-theme-palette="black"] .settings-toggle { background-color: #18181b !important; color: #f8fafc !important; }
+        html[data-theme-palette="black"] .text-slate-900,
+        html[data-theme-palette="black"] .text-slate-800,
+        html[data-theme-palette="black"] .text-slate-700,
+        html[data-theme-palette="black"] .text-slate-600 { color: #f8fafc !important; }
+        html[data-theme-palette="black"] .text-slate-500,
+        html[data-theme-palette="black"] .text-slate-400 { color: #cbd5e1 !important; }
+        html[data-theme-palette="black"] .border-slate-100,
+        html[data-theme-palette="black"] .border-slate-200,
+        html[data-theme-palette="black"] .border-slate-300 { border-color: #52525b !important; }
+        html[data-theme-palette="black"] header.bg-white,
+        html[data-theme-palette="black"] .app-mobile-tabbar,
+        html[data-theme-palette="black"] .finder-quick-actions { background: rgba(24,24,27,.97) !important; border-color: #52525b !important; }
+        html[data-theme-palette="black"] #welcome-screen { background: var(--pixel-paper) !important; }
+        html[data-theme-palette="black"] .app-nav-tab { color: #e4e4e7; }
+        html[data-theme-palette="black"] .app-nav-tab:hover,
+        html[data-theme-palette="black"] .app-nav-tab.is-active { background: #27272a; color: #fff; }
+        html[data-theme-palette="black"] input,
+        html[data-theme-palette="black"] textarea,
+        html[data-theme-palette="black"] select { background-color: #09090b !important; border-color: #52525b !important; color: #fff !important; color-scheme: dark; }
+        html[data-theme-palette="white"] body { color: #10234f !important; background-image: linear-gradient(rgba(16,35,79,.04) 1px, transparent 1px), linear-gradient(90deg,rgba(16,35,79,.04) 1px,transparent 1px); }
+        html[data-theme-palette="white"] .bg-white,
+        html[data-theme-palette="white"] .bg-slate-50,
+        html[data-theme-palette="white"] .welcome-card,
+        html[data-theme-palette="white"] .app-menu-panel,
+        html[data-theme-palette="white"] .settings-toggle { background-color: #fff !important; color: #10234f !important; }
+        html[data-theme-palette="white"] .bg-slate-100 { background-color: #f1f5f9 !important; }
+        html[data-theme-palette="white"] .text-slate-900,
+        html[data-theme-palette="white"] .text-slate-800,
+        html[data-theme-palette="white"] .text-slate-700,
+        html[data-theme-palette="white"] .text-slate-600 { color: #10234f !important; }
+        html[data-theme-palette="white"] .text-slate-500,
+        html[data-theme-palette="white"] .text-slate-400 { color: #334155 !important; }
+        html[data-theme-palette="white"] .border-slate-100,
+        html[data-theme-palette="white"] .border-slate-200,
+        html[data-theme-palette="white"] .border-slate-300 { border-color: #10234f !important; }
+        html[data-theme-palette="white"] header.bg-white,
+        html[data-theme-palette="white"] .app-mobile-tabbar,
+        html[data-theme-palette="white"] .finder-quick-actions { background: rgba(255,255,255,.98) !important; border-color: #10234f !important; }
+        html[data-theme-palette="white"] #welcome-screen { background: var(--pixel-paper) !important; }
+        html[data-theme-palette="white"] .app-nav-tab { color: #334155; }
+        html[data-theme-palette="white"] .app-nav-tab:hover,
+        html[data-theme-palette="white"] .app-nav-tab.is-active { background: #dbeafe; color: #10234f; }
+        html[data-theme-palette="white"] input,
+        html[data-theme-palette="white"] textarea,
+        html[data-theme-palette="white"] select { background-color: #fff !important; border-color: #10234f !important; color: #10234f !important; color-scheme: light; }
+        @media (prefers-reduced-motion: reduce) {
+            .pixel-intro, .pixel-detective, .detective-legs, .detective-glass, .pixel-intro-sparkle, .pull-refresh-indicator.is-refreshing .pixel-refresh-glass {
+                animation-duration: .01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .01ms !important;
+            }
+        }
         .pattern-checker { background-image: linear-gradient(45deg,rgba(30,41,59,.06) 25%,transparent 25%,transparent 75%,rgba(30,41,59,.06) 75%),linear-gradient(45deg,rgba(30,41,59,.06) 25%,transparent 25%,transparent 75%,rgba(30,41,59,.06) 75%); background-position: 0 0,8px 8px; background-size: 16px 16px; }
         .card-flat article, .card-flat .shop-item { box-shadow: none !important; }
         @media (max-width: 600px) {
@@ -502,6 +696,22 @@
     </style>
 </head>
 <body class="h-full flex flex-col">
+
+    <div id="pixel-intro" class="pixel-intro" aria-hidden="true">
+        <div class="pixel-intro-scene">
+            <p class="pixel-intro-title">LOCATELLY DETECTIVES</p>
+            <span class="pixel-intro-sparkle"></span>
+            <span class="pixel-intro-sparkle"></span>
+            <span class="pixel-intro-sparkle"></span>
+            <div class="pixel-detective">
+                <span class="detective-hat"></span>
+                <span class="detective-head"></span>
+                <span class="detective-body"></span>
+                <span class="detective-legs"></span>
+                <span class="detective-glass"></span>
+            </div>
+        </div>
+    </div>
 
     <section id="welcome-screen" aria-labelledby="welcome-title">
         <div class="welcome-card">
@@ -536,6 +746,10 @@
 
     <!-- Toast / Notification Container -->
     <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+    <div id="pull-refresh-indicator" class="pull-refresh-indicator" role="status" aria-live="polite">
+        <span class="pixel-refresh-glass" aria-hidden="true"></span>
+        <span id="pull-refresh-label">Pull to refresh</span>
+    </div>
     <div id="popup-ad-modal" class="modal-overlay hidden fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="popup-ad-title">
         <article class="w-full max-w-md border-4 border-white bg-white p-5 text-slate-900">
             <div class="flex items-start justify-between gap-4">
@@ -558,11 +772,11 @@
                     </div>
                     <div>
                         <span class="font-bold text-xl tracking-tight text-slate-900">Locatelly</span>
-                        <span class="text-xs block text-slate-500 font-medium -mt-1">Pixel-powered item recovery</span>
+                        <span class="app-brand-tagline text-xs block text-slate-500 font-medium -mt-1">Pixel-powered item recovery</span>
                     </div>
                 </div>
 
-                <nav class="hidden md:flex items-center gap-1">
+                <nav class="hidden lg:flex items-center gap-1">
                     <button id="nav-dashboard" data-view-nav="dashboard" aria-current="page" onclick="switchView('dashboard')" class="app-nav-tab is-active">
                         <i class="fa-solid fa-shapes"></i> Dashboard
                     </button>
@@ -571,6 +785,9 @@
                     </button>
                     <button id="nav-finder" data-view-nav="finder" onclick="switchView('finder')" class="app-nav-tab">
                         <i class="fa-solid fa-mobile-screen-button"></i> Finder
+                    </button>
+                    <button id="nav-partners" data-view-nav="partners" onclick="switchView('partners')" class="app-nav-tab">
+                        <i class="fa-solid fa-building-shield"></i> Partner Desk
                     </button>
                 </nav>
                 <div class="relative">
@@ -587,7 +804,6 @@
                         <p class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">LOCATELLY MENU</p>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('shop')"><i class="fa-solid fa-store w-4 text-slate-400"></i> Cosmetic Shop</button>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('settings')"><i class="fa-solid fa-sliders w-4 text-slate-400"></i> Settings</button>
-                        <button class="app-menu-link" role="menuitem" onclick="switchView('partners')"><i class="fa-solid fa-building-shield w-4 text-slate-400"></i> Partner Desk</button>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('guides')"><i class="fa-solid fa-book-open w-4 text-slate-400"></i> Guides</button>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('about')"><i class="fa-solid fa-circle-info w-4 text-slate-400"></i> About</button>
                     </div>
@@ -713,17 +929,6 @@
                     <label class="block text-xs font-semibold text-slate-600">Checkpoint
                         <select id="partner-checkpoint" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                             <option>Main front desk</option><option>Room 204</option><option>Library</option><option>Security office</option><option>Cafe counter</option>
-                        </select>
-                    </label>
-                    <label class="settings-toggle">
-                        <span><span class="block text-sm font-semibold text-slate-800">Color palette</span><span class="mt-1 block text-xs text-slate-500">Choose a soothing background palette. This is free and syncs to your account.</span></span>
-                        <select id="setting-palette" onchange="updateThemePalette(this.value)" aria-label="Color palette" class="max-w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
-                            <option value="blue">Blue — Deep Navy</option>
-                            <option value="green">Green — Forest Emerald</option>
-                            <option value="red">Red — Crimson Velvet</option>
-                            <option value="yellow">Yellow — Warm Ochre</option>
-                            <option value="purple">Purple — Midnight Violet</option>
-                            <option value="teal">Teal — Deep Ocean</option>
                         </select>
                     </label>
                     <label class="block text-xs font-semibold text-slate-600">Additional note (no personal contact details)
@@ -942,6 +1147,19 @@
                         </select>
                     </label>
                     <label class="settings-toggle">
+                        <span><span class="block text-sm font-semibold text-slate-800">Color palette</span><span class="mt-1 block text-xs text-slate-500">Choose a soothing palette. This is free and syncs to your account.</span></span>
+                        <select id="setting-palette" onchange="updateThemePalette(this.value)" aria-label="Color palette" class="max-w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
+                            <option value="blue">Blue — Deep Navy</option>
+                            <option value="green">Green — Forest Emerald</option>
+                            <option value="red">Red — Crimson Velvet</option>
+                            <option value="yellow">Yellow — Warm Ochre</option>
+                            <option value="purple">Purple — Midnight Violet</option>
+                            <option value="teal">Teal — Deep Ocean</option>
+                            <option value="black">Black — Pitch Obsidian</option>
+                            <option value="white">White — Clean Daylight</option>
+                        </select>
+                    </label>
+                    <label class="settings-toggle">
                         <span><span class="block text-sm font-semibold text-slate-800">Compact layout</span><span class="mt-1 block text-xs text-slate-500">Reduce spacing to fit more content on screen.</span></span>
                         <input id="setting-compact" type="checkbox" onchange="updateAppSetting('compact', this.checked)" aria-label="Enable compact layout">
                     </label>
@@ -1055,7 +1273,7 @@
         <button data-view-nav="dashboard" aria-current="page" onclick="switchView('dashboard')" class="app-nav-tab is-active"><i class="fa-solid fa-shapes"></i><span>Home</span></button>
         <button data-view-nav="scanner" onclick="switchView('scanner')" class="app-nav-tab"><i class="fa-solid fa-camera"></i><span>Scan</span></button>
         <button data-view-nav="finder" onclick="switchView('finder')" class="app-nav-tab"><i class="fa-solid fa-mobile-screen-button"></i><span>Finder</span></button>
-        <button type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleAppMenu(event)" class="app-nav-tab"><i class="fa-solid fa-ellipsis"></i><span>More</span></button>
+        <button data-view-nav="partners" onclick="switchView('partners')" class="app-nav-tab"><i class="fa-solid fa-building-shield"></i><span>Desk</span></button>
     </nav>
 
     <!-- ==================== MODALS ==================== -->
@@ -1418,7 +1636,7 @@
         let retraceOrientationHandler = null;
         const DEFAULT_APP_SETTINGS = { compact: false, reducedMotion: false, theme: 'system' };
         let appSettings = loadAppSettings();
-        const THEME_PALETTES = ['blue', 'green', 'red', 'yellow', 'purple', 'teal'];
+        const THEME_PALETTES = ['blue', 'green', 'red', 'yellow', 'purple', 'teal', 'black', 'white'];
         let themePalette = (() => {
             try {
                 const saved = localStorage.getItem('locatelly_theme_palette');
@@ -1445,6 +1663,12 @@
         let membershipStatusPoll = null;
         let publicAdConfig = null;
         let adDisplayTimer = null;
+        let pullRefreshDistance = 0;
+        let pullRefreshStartedAt = null;
+        let pullRefreshPending = false;
+        let pullLocalRefreshComplete = false;
+        let pullParentRefreshComplete = false;
+        let pullRefreshTimeout = null;
         let partnerRecords = loadPartnerRecords();
         const FINDER_TRANSLATIONS = {
             en: {
@@ -2392,6 +2616,7 @@
         window.onload = async function() {
             await initializeAccount();
             await loadPublicAdConfig();
+            setupPullToRefresh();
             applyAppSettings();
             syncAppSettingsControls();
             applyThemePalette(themePalette);
@@ -2492,6 +2717,12 @@
             document.addEventListener('click', closeAppMenuOnOutsideClick);
             document.getElementById('finder-photo').addEventListener('change', suggestPhotoMatches);
             updateNearbyAlertsStatus();
+            const introDelay = appSettings.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? 0
+                : 2000;
+            window.setTimeout(() => {
+                document.getElementById('pixel-intro').classList.add('is-finished');
+            }, introDelay);
         }
 
         // Switch Main Views
@@ -2537,6 +2768,133 @@
                 renderPartnerDesk();
             }
             maybeShowPopupAd();
+        }
+
+        async function refreshActiveView() {
+            if (accountSession) await loadAccountProfile();
+            await syncRemoteFinderReports();
+            const viewNames = ['dashboard', 'scanner', 'finder', 'partners', 'settings', 'shop', 'guides', 'about'];
+            const activeView = viewNames.find(name => !document.getElementById(`view-${name}`).classList.contains('hidden'));
+            if (activeView === 'dashboard') renderDashboard();
+            else if (activeView === 'scanner') renderQuickScanButtons();
+            else if (activeView === 'finder') {
+                if (remoteFinderItem?.id) {
+                    const response = await fetch(`/api/public/items/${encodeURIComponent(remoteFinderItem.id)}`, { cache: 'no-store' });
+                    if (!response.ok) {
+                        const result = await response.json().catch(() => ({}));
+                        throw new Error(result.error || 'Could not refresh the scanned item.');
+                    }
+                    remoteFinderItem = await response.json();
+                    loadFinderViewForItem(remoteFinderItem.id);
+                } else {
+                    const selectedId = document.getElementById('finder-item-select').value;
+                    if (selectedId) loadFinderViewForItem(selectedId);
+                }
+            } else if (activeView === 'partners') renderPartnerDesk();
+            else if (activeView === 'settings') {
+                syncAppSettingsControls();
+                updateNearbyAlertsStatus();
+            } else if (activeView === 'shop') renderShop();
+        }
+
+        function finishPullRefresh(message) {
+            if (!pullRefreshPending) return;
+            pullRefreshPending = false;
+            if (pullRefreshTimeout) clearTimeout(pullRefreshTimeout);
+            pullRefreshTimeout = null;
+            const indicator = document.getElementById('pull-refresh-indicator');
+            const label = document.getElementById('pull-refresh-label');
+            indicator.classList.remove('is-refreshing');
+            label.textContent = message || 'Updated';
+            indicator.style.transform = 'translate(-50%, 12px)';
+            window.setTimeout(() => {
+                indicator.classList.remove('is-visible');
+                indicator.style.transform = '';
+                label.textContent = 'Pull to refresh';
+            }, 550);
+        }
+
+        async function performPullRefresh() {
+            if (pullRefreshPending) return;
+            pullRefreshPending = true;
+            pullLocalRefreshComplete = false;
+            pullParentRefreshComplete = false;
+            const indicator = document.getElementById('pull-refresh-indicator');
+            const label = document.getElementById('pull-refresh-label');
+            indicator.classList.add('is-visible', 'is-refreshing');
+            indicator.style.transform = 'translate(-50%, 12px)';
+            label.textContent = 'Refreshing…';
+            pullRefreshTimeout = window.setTimeout(() => finishPullRefresh('Updated'), 5000);
+            let refreshMessage = 'Updated';
+            try {
+                await refreshActiveView();
+            } catch (error) {
+                console.error('Pull-to-refresh could not reload the active view:', error);
+                refreshMessage = 'Refresh failed';
+                showToast(error.message || 'Could not refresh the current view.', 'warning');
+            }
+            pullLocalRefreshComplete = true;
+            window.parent.postMessage({ type: 'locatelly-pull-refresh', outcome: refreshMessage }, window.location.origin);
+            if (window.parent === window) {
+                finishPullRefresh(refreshMessage);
+            } else if (pullParentRefreshComplete) {
+                finishPullRefresh(refreshMessage);
+            }
+        }
+
+        function setupPullToRefresh() {
+            const indicator = document.getElementById('pull-refresh-indicator');
+            const atTop = () => window.scrollY <= 0
+                && document.documentElement.scrollTop <= 0
+                && document.body.scrollTop <= 0;
+            const isGestureExcluded = target => target instanceof Element
+                && !!target.closest('input, textarea, select, button, a, [role="dialog"], .overflow-y-auto, .overflow-auto, .app-mobile-tabbar');
+
+            window.addEventListener('touchstart', event => {
+                if (pullRefreshPending || !document.body.classList.contains('app-entered')
+                    || event.touches.length !== 1 || !atTop() || isGestureExcluded(event.target)) return;
+                pullRefreshStartedAt = event.touches[0].clientY;
+                pullRefreshDistance = 0;
+            }, { passive: true });
+
+            window.addEventListener('touchmove', event => {
+                if (pullRefreshStartedAt === null || pullRefreshPending || event.touches.length !== 1 || !atTop()) return;
+                const distance = event.touches[0].clientY - pullRefreshStartedAt;
+                if (distance <= 0) {
+                    pullRefreshDistance = 0;
+                    indicator.classList.remove('is-visible');
+                    indicator.style.transform = '';
+                    return;
+                }
+                event.preventDefault();
+                pullRefreshDistance = Math.min(distance, 150);
+                indicator.classList.add('is-visible');
+                indicator.style.transform = `translate(-50%, calc(-100% + ${Math.min(pullRefreshDistance * .62, 78)}px))`;
+                document.getElementById('pull-refresh-label').textContent = pullRefreshDistance >= 88
+                    ? 'Release to refresh'
+                    : 'Pull to refresh';
+            }, { passive: false });
+
+            const resetGesture = () => {
+                if (pullRefreshStartedAt === null) return;
+                const shouldRefresh = pullRefreshDistance >= 88;
+                pullRefreshStartedAt = null;
+                pullRefreshDistance = 0;
+                if (shouldRefresh) void performPullRefresh();
+                else {
+                    indicator.classList.remove('is-visible');
+                    indicator.style.transform = '';
+                }
+            };
+            window.addEventListener('touchend', resetGesture, { passive: true });
+            window.addEventListener('touchcancel', resetGesture, { passive: true });
+
+            window.addEventListener('message', event => {
+                if (event.origin !== window.location.origin || event.source !== window.parent
+                    || event.data?.type !== 'locatelly-pull-refresh-complete') return;
+                pullParentRefreshComplete = true;
+                if (pullLocalRefreshComplete) finishPullRefresh('Updated');
+            });
         }
 
         function handlePartnerIntake(event) {

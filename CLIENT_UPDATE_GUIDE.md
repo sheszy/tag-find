@@ -5,7 +5,7 @@ The current app is a Next.js wrapper around one shared HTML app, not a set of se
 ## Client update customization points
 
 - **Pop-up advertisement:** Edit `config/ads.ts` (`enabled`, title, image URL, CTA, display frequency, and cooldown). The public settings are served by `app/api/ads/config/route.ts`; paid members are excluded by the shared popup logic in `public/Locatelly-prototype.html`.
-- **Theme palettes:** Change the Settings palette selector and palette CSS variables in `public/Locatelly-prototype.html`. The available palette IDs are `blue`, `green`, `red`, `yellow`, `purple`, and `teal`; the current palette is cached in `localStorage` and synchronized through `app/api/account/profile/route.ts`.
+- **Theme palettes:** Change the Settings palette selector and palette CSS variables in `public/Locatelly-prototype.html`. The available palette IDs are `blue`, `green`, `red`, `yellow`, `purple`, `teal`, `black`, and `white`; the current palette is cached in `localStorage` and synchronized through `app/api/account/profile/route.ts`.
 - **Membership:** Stripe configuration uses `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRICE_ID`, and `STRIPE_WEBHOOK_SECRET`; manual server activation requires `MEMBERSHIP_ADMIN_KEY`. Add these to the deployment environment, not client-side code. The membership and daily check-in schema/RPCs are in `supabase/migrations/20261207000000_membership_themes_checkins.sql`.
 - **Daily check-in reward:** The reward amount and 24-hour/streak logic are in the `claim_tag_daily_checkin` database function in that migration. Its authenticated API route is `app/api/account/checkin/route.ts`.
 

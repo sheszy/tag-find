@@ -86,7 +86,6 @@ body,
     background: linear-gradient(90deg, #111b78 25%, #1b2b9e 50%, #111b78 75%);
     background-size: 200% 100%;
   }
-
 }
 
 @media (max-width: 600px) {
