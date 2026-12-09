@@ -534,7 +534,6 @@
             font-size: 0.8rem;
             font-weight: 800;
         }
-        #personal-details-panel { scroll-margin-top: 1.5rem; }
         body.compact-ui main { padding-top: 1rem; padding-bottom: 1rem; }
         body.compact-ui .card,
         body.compact-ui .panel { padding: 1rem; }
@@ -826,6 +825,7 @@
                             </div>
                         </div>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('shop')"><i class="fa-solid fa-store w-4 text-slate-400"></i> Cosmetic Shop</button>
+                        <button id="menu-edit-profile-button" class="app-menu-link hidden" role="menuitem" onclick="openProfileSetupModal()"><i class="fa-solid fa-user-pen w-4 text-slate-400"></i> Edit profile</button>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('settings')"><i class="fa-solid fa-sliders w-4 text-slate-400"></i> Settings</button>
                         <button class="app-menu-link" role="menuitem" onclick="openUserGuide()"><i class="fa-solid fa-book-open w-4 text-slate-400"></i> How to use Locatelly</button>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('about')"><i class="fa-solid fa-circle-info w-4 text-slate-400"></i> About</button>
@@ -1163,39 +1163,9 @@
                     </button>
                 </form>
                 <p id="account-settings-feedback" class="mt-2 text-xs text-slate-500" aria-live="polite"></p>
-                <section id="personal-details-panel" class="hidden mt-5 border-t border-slate-200 pt-5" aria-labelledby="personal-details-heading">
-                    <h3 id="personal-details-heading" class="font-bold text-slate-900">Detail Profiler</h3>
-                    <div class="mt-3 flex items-center gap-4">
-                        <div id="profile-avatar-preview" aria-label="Profile picture preview"></div>
-                        <div class="space-y-2">
-                            <p class="text-xs font-semibold text-slate-700">Profile picture</p>
-                            <input id="profile-avatar-file" type="file" accept="image/*" class="sr-only" onchange="handleProfileAvatarUpload(this)">
-                            <button type="button" onclick="document.getElementById('profile-avatar-file').click()" class="border-2 border-slate-800 bg-white px-3 py-2 text-xs font-bold text-slate-800">Upload picture</button>
-                            <button id="remove-profile-avatar" type="button" onclick="removeProfileAvatar()" class="hidden border-2 border-slate-400 px-3 py-2 text-xs font-bold text-slate-700">Remove picture</button>
-                        </div>
-                    </div>
-                    <form id="personal-details-form" onsubmit="savePersonalDetails(event)" class="mt-4 grid gap-3 sm:grid-cols-2">
-                        <label class="text-xs font-semibold text-slate-600">Username
-                            <input id="profile-username" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9._-]{3,32}" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="3–32 letters, numbers, dots, _ or -">
-                        </label>
-                        <label class="text-xs font-semibold text-slate-600">Full name
-                            <input id="profile-full-name" maxlength="100" autocomplete="name" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Your name">
-                        </label>
-                        <label class="text-xs font-semibold text-slate-600">Birthday
-                            <input id="profile-birthday" type="date" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm">
-                        </label>
-                        <label class="text-xs font-semibold text-slate-600">Phone (optional)
-                            <input id="profile-phone" type="tel" maxlength="40" autocomplete="tel" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Phone number">
-                        </label>
-                        <label class="text-xs font-semibold text-slate-600 sm:col-span-2">Bio / recovery note (optional)
-                            <textarea id="profile-notes" maxlength="500" rows="3" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Anything else you'd like saved to your profile"></textarea>
-                        </label>
-                        <div class="flex flex-wrap gap-2 sm:col-span-2">
-                            <button type="submit" class="bg-slate-900 px-4 py-2 text-xs font-bold text-white">Save Profile</button>
-                            <button id="account-signout-button" type="button" onclick="signOutAccount()" class="hidden border border-slate-400 px-4 py-2 text-xs font-bold text-slate-700">Sign out</button>
-                        </div>
-                    </form>
-                </section>
+                <div id="account-profile-actions" class="hidden mt-4">
+                    <button id="account-signout-button" type="button" onclick="signOutAccount()" class="border border-slate-400 px-4 py-2 text-xs font-bold text-slate-700">Sign out</button>
+                </div>
             </div>
 
             <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
@@ -1439,6 +1409,51 @@
                 <p id="membership-checkout-feedback" class="text-xs text-slate-600" role="status" aria-live="polite"></p>
             </div>
         </section>
+    </div>
+
+    <div id="modal-profile-setup" class="modal-overlay fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[130] grid place-items-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="profile-setup-title">
+        <div class="w-full max-w-2xl max-h-[92vh] overflow-y-auto border-2 border-slate-800 bg-white p-5 shadow-2xl sm:p-6">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+                <div>
+                    <p class="pixel-label text-[9px] text-emerald-700">YOUR LOCATELLY ACCOUNT</p>
+                    <h2 id="profile-setup-title" class="mt-2 text-xl font-bold text-slate-900">Complete your profile</h2>
+                    <p class="mt-1 text-xs text-slate-600">Add your details so your Locatelly account is ready to use.</p>
+                </div>
+                <button type="button" onclick="skipProfileSetup()" class="border border-slate-300 px-2 py-1 text-xl leading-none text-slate-600" aria-label="Continue to dashboard">×</button>
+            </div>
+            <div class="mt-4 flex items-center gap-4">
+                <div id="profile-avatar-preview" aria-label="Profile picture preview"></div>
+                <div class="space-y-2">
+                    <p class="text-xs font-semibold text-slate-700">Profile picture</p>
+                    <input id="profile-avatar-file" type="file" accept="image/*" class="sr-only" onchange="handleProfileAvatarUpload(this)">
+                    <button type="button" onclick="document.getElementById('profile-avatar-file').click()" class="border-2 border-slate-800 bg-white px-3 py-2 text-xs font-bold text-slate-800">Upload picture</button>
+                    <button id="remove-profile-avatar" type="button" onclick="removeProfileAvatar()" class="hidden border-2 border-slate-400 px-3 py-2 text-xs font-bold text-slate-700">Remove picture</button>
+                </div>
+            </div>
+            <form id="personal-details-form" onsubmit="savePersonalDetails(event)" class="mt-4 grid gap-3 sm:grid-cols-2">
+                <label class="text-xs font-semibold text-slate-600">Username
+                    <input id="profile-username" required maxlength="32" autocomplete="username" pattern="[A-Za-z0-9._\-]{3,32}" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="3–32 letters, numbers, dots, _ or -">
+                </label>
+                <label class="text-xs font-semibold text-slate-600">Full name
+                    <input id="profile-full-name" required maxlength="100" autocomplete="name" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Your name">
+                </label>
+                <label class="text-xs font-semibold text-slate-600">Birthday
+                    <input id="profile-birthday" type="date" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm">
+                </label>
+                <label class="text-xs font-semibold text-slate-600">Phone (optional)
+                    <input id="profile-phone" type="tel" maxlength="40" autocomplete="tel" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Phone number">
+                </label>
+                <label class="text-xs font-semibold text-slate-600 sm:col-span-2">Bio / recovery note (optional)
+                    <textarea id="profile-notes" maxlength="500" rows="3" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Anything else you'd like saved to your profile"></textarea>
+                </label>
+                <div class="flex flex-wrap gap-2 sm:col-span-2">
+                    <button id="profile-save-button" type="submit" class="bg-slate-900 px-4 py-2 text-xs font-bold text-white">Save Profile</button>
+                    <button type="button" onclick="skipProfileSetup()" class="border border-slate-400 px-4 py-2 text-xs font-bold text-slate-700">Continue to dashboard</button>
+                    <button id="profile-setup-signout-button" type="button" onclick="closeModal('modal-profile-setup');signOutAccount()" class="border border-slate-400 px-4 py-2 text-xs font-bold text-slate-700">Sign out</button>
+                </div>
+            </form>
+            <p id="profile-setup-feedback" class="mt-3 text-xs text-slate-600" role="status" aria-live="polite"></p>
+        </div>
     </div>
 
     <div id="modal-user-guide" class="modal-overlay fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[140] grid place-items-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="user-guide-title">
@@ -2122,17 +2137,45 @@
 
         function continueAfterGoogleSignIn() {
             localStorage.removeItem('locatelly_google_onboarding_pending');
-            openAuthenticatedSettings();
+            activatePrototypeApp();
         }
 
-        function openAuthenticatedSettings() {
+        function hasPriorityEntryRoute() {
+            const params = new URLSearchParams(window.location.search);
+            return params.has('scan_id')
+                || ['success', 'cancel'].includes(params.get('membership'))
+                || params.get('view') === 'shop';
+        }
+
+        function openProfileSetupModal() {
+            if (!accountSession || !accountProfile) return;
+            syncPersonalDetailsControls();
+            document.getElementById('profile-setup-feedback').textContent = '';
+            openModal('modal-profile-setup');
+            window.requestAnimationFrame(() => document.getElementById('profile-username').focus());
+        }
+
+        function routeAuthenticatedAccount() {
             activatePrototypeApp();
             updateAccountUI();
-            switchView('settings');
-            window.requestAnimationFrame(() => {
-                document.getElementById('personal-details-panel')
-                    .scrollIntoView({ behavior: 'smooth', block: 'start' });
-            });
+            if (hasPriorityEntryRoute()) return;
+            if (!accountProfile?.username || !accountProfile?.full_name) {
+                openProfileSetupModal();
+                return;
+            }
+            switchView('dashboard');
+        }
+
+        function finishProfileSetup() {
+            closeModal('modal-profile-setup');
+            switchView('dashboard');
+            window.setTimeout(openUserGuide, 220);
+        }
+
+        function skipProfileSetup() {
+            closeModal('modal-profile-setup');
+            switchView('dashboard');
+            window.setTimeout(openUserGuide, 220);
         }
 
         function syncPersonalDetailsControls() {
@@ -2166,6 +2209,10 @@
 
         async function savePersonalDetails(event) {
             event.preventDefault();
+            const feedback = document.getElementById('profile-setup-feedback');
+            const saveButton = document.getElementById('profile-save-button');
+            saveButton.disabled = true;
+            feedback.textContent = 'Saving your profile…';
             try {
                 await saveProfilePatch({
                     username: document.getElementById('profile-username').value.trim(),
@@ -2174,9 +2221,12 @@
                     phone: document.getElementById('profile-phone').value.trim(),
                     profile_notes: document.getElementById('profile-notes').value.trim()
                 });
-                document.getElementById('account-settings-feedback').textContent = 'Personal details saved to your Locatelly profile.';
+                feedback.textContent = 'Personal details saved to your Locatelly profile.';
+                finishProfileSetup();
             } catch (error) {
-                document.getElementById('account-settings-feedback').textContent = error.message || 'Could not save personal details.';
+                feedback.textContent = error.message || 'Could not save personal details.';
+            } finally {
+                saveButton.disabled = false;
             }
         }
 
@@ -2250,6 +2300,7 @@
             accountUser = null;
             membershipStatusResolved = true;
             localStorage.removeItem('locatelly_account_session');
+            closeModal('modal-profile-setup');
             updateAccountUI();
             applyAccountCustomizations();
             renderShop();
@@ -2266,8 +2317,10 @@
                 ? `Signed in as ${email} · ${balance} coins${accountProfile?.full_name ? ` · ${accountProfile.full_name}` : ''}.`
                 : 'Guest mode: sign in to sync coins and cosmetics.';
             document.getElementById('account-settings-form').classList.toggle('hidden', signedIn);
-            document.getElementById('personal-details-panel').classList.toggle('hidden', !signedIn);
+            document.getElementById('account-profile-actions').classList.toggle('hidden', !signedIn);
             document.getElementById('account-signout-button').classList.toggle('hidden', !signedIn);
+            document.getElementById('profile-setup-signout-button').classList.toggle('hidden', !signedIn);
+            document.getElementById('menu-edit-profile-button').classList.toggle('hidden', !signedIn || !accountProfile);
             document.getElementById('shop-account-note').textContent = signedIn
                 ? 'Your coin balance and unlocked cosmetics are saved to your Locatelly profile.'
                 : 'Sign in in Settings to purchase and equip account-synced cosmetics.';
@@ -2354,12 +2407,16 @@
                 renderShop();
                 return;
             }
-            openAuthenticatedSettings();
+            activatePrototypeApp();
             try {
                 await loadAccountProfile();
+                localStorage.removeItem('locatelly_google_onboarding_pending');
+                routeAuthenticatedAccount();
             } catch (error) {
                 membershipStatusResolved = false;
                 document.getElementById('account-settings-feedback').textContent = error.message;
+                if (!hasPriorityEntryRoute()) switchView('dashboard');
+                showToast(error.message || 'Could not load your account profile.', 'warning');
             }
         }
 
@@ -2404,14 +2461,17 @@
                     expiresAt: Date.now() + Number(result.session.expiresIn || 3600) * 1000
                 });
                 sessionStorage.removeItem('locatelly_guest_mode');
-                openAuthenticatedSettings();
+                activatePrototypeApp();
                 try {
                     await loadAccountProfile();
                 } catch (error) {
                     document.getElementById('account-settings-feedback').textContent =
                         error.message || 'Could not load your account profile.';
+                    if (!hasPriorityEntryRoute()) switchView('dashboard');
+                    showToast(error.message || 'Could not load your account profile.', 'warning');
                     return;
                 }
+                routeAuthenticatedAccount();
                 feedback.textContent = `Signed in as ${accountUser.email || email}.`;
                 showToast('Signed in. Your rewards and cosmetics are ready.', 'success');
             } catch (error) {
@@ -2435,7 +2495,6 @@
                 if (accountSession?.accessToken === session.accessToken) {
                     accountSession = { ...accountSession, ...session };
                     accountUser = session.user || accountUser;
-                    openAuthenticatedSettings();
                     return;
                 }
                 accountSession = null;
@@ -2479,6 +2538,8 @@
                 const message = error.message || 'Could not finish Google sign-in.';
                 document.getElementById('account-auth-status').textContent = message;
                 document.getElementById('account-settings-feedback').textContent = message;
+                document.getElementById('profile-setup-feedback').textContent = message;
+                showToast(message, 'warning');
             });
         });
 
@@ -2537,6 +2598,7 @@
             sessionStorage.removeItem('locatelly_guest_mode');
             continueAfterGoogleSignIn();
             await loadAccountProfile();
+            routeAuthenticatedAccount();
             document.getElementById('account-auth-status').textContent = `Signed in as ${accountUser.email || 'your Google account'}.`;
             document.getElementById('account-settings-feedback').textContent = 'Google sign-in complete.';
             showToast('Signed in. Your rewards and cosmetics are ready.', 'success');
@@ -3289,11 +3351,7 @@
                     showToast(error.message || 'Could not load this QR tag. Check your connection and try again.', 'error');
                 }
             } else if (accountSession) {
-                if (localStorage.getItem('locatelly_google_onboarding_pending') === 'yes') {
-                    continueAfterGoogleSignIn();
-                } else {
-                    openAuthenticatedSettings();
-                }
+                activatePrototypeApp();
             } else if (sessionStorage.getItem('locatelly_guest_mode') === 'active') {
                 activatePrototypeApp();
                 showFirstUseGuide();

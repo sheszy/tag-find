@@ -9,20 +9,48 @@ type PushSubscriptionRow = {
   auth: string;
 };
 
+export function configureVapid() {
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  const subject = process.env.VAPID_SUBJECT;
+  if (!publicKey || !privateKey || !subject) {
+    throw new Error(
+      "Nearby push alerts need NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and VAPID_SUBJECT configured on the server.",
+    );
+  }
+
+  let validSubject = false;
+  try {
+    const parsedSubject = new URL(subject);
+    validSubject = parsedSubject.protocol === "https:"
+      || (parsedSubject.protocol === "mailto:" && /^mailto:[^\s@]+@[^\s@]+$/.test(subject));
+  } catch {
+    validSubject = false;
+  }
+  if (!validSubject) {
+    throw new Error(
+      "VAPID_SUBJECT must be an HTTPS URL or a complete mailto: contact address.",
+    );
+  }
+
+  try {
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+  } catch {
+    throw new Error(
+      "Nearby push alerts have an invalid VAPID key pair. Generate a matching public/private pair and configure both on the server.",
+    );
+  }
+
+  return { publicKey, privateKey, subject };
+}
+
 export async function sendNearbyTagPush(
   latitude: number,
   longitude: number,
   itemName: string,
   url: string,
 ) {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT;
-  if (!publicKey || !privateKey || !subject) {
-    throw new Error("Nearby push alerts are not configured on this server.");
-  }
-
-  webpush.setVapidDetails(subject, publicKey, privateKey);
+  configureVapid();
   const recipients = await supabaseRest<PushSubscriptionRow[]>(
     "rpc/nearby_tag_push_subscriptions",
     {

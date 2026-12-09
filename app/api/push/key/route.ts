@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { configureVapid } from "@/lib/Locatelly-push";
 
 export async function GET() {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  if (!publicKey || !privateKey || !process.env.VAPID_SUBJECT) {
-    return NextResponse.json({ error: "Nearby push alerts are not configured on this server." }, { status: 503 });
+  try {
+    const { publicKey } = configureVapid();
+    return NextResponse.json({ publicKey });
+  } catch (error) {
+    const message = error instanceof Error
+      ? error.message
+      : "Nearby push alerts could not be configured on this server.";
+    return NextResponse.json({ error: message }, { status: 503 });
   }
-  return NextResponse.json({ publicKey });
 }
