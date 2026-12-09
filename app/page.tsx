@@ -6,6 +6,7 @@ export default async function Home({
 }: {
   searchParams: Promise<{
     scan_id?: string;
+    scan_data?: string;
     lang?: string;
     code?: string;
     error?: string;
@@ -18,6 +19,7 @@ export default async function Home({
   const search = await searchParams;
   const {
     scan_id: scanId,
+    scan_data: scanData,
     lang,
     code,
     error,
@@ -39,6 +41,7 @@ export default async function Home({
 
   const prototypeParams = new URLSearchParams();
   if (scanId) prototypeParams.set("scan_id", scanId);
+  if (scanData) prototypeParams.set("scan_data", scanData);
   if (lang) prototypeParams.set("lang", lang);
   const prototypeUrl = `/Locatelly-prototype.html${prototypeParams.size ? `?${prototypeParams}` : ""}`;
 

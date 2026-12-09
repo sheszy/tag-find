@@ -29,7 +29,7 @@ The Capacitor app loads the deployed site configured by `LOCATELLY_URL` in `capa
 - **Pop-up advertisement:** Edit `config/ads.ts` (`enabled`, title, image URL, CTA, display frequency, and cooldown). The public settings are served by `app/api/ads/config/route.ts`; paid members are excluded by the shared popup logic in `public/Locatelly-prototype.html`.
 - **Theme palettes:** Change the Settings palette selector and palette CSS variables in `public/Locatelly-prototype.html`. The available palette IDs are `blue`, `green`, `red`, `yellow`, `purple`, `teal`, `black`, and `white`; the current palette is cached in `localStorage` and synchronized through `app/api/account/profile/route.ts`.
 - **Membership:** Dynamic Stripe checkout uses `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`, and `NEXT_PUBLIC_APP_URL`. A hosted Stripe Payment Link, PayMongo link, or other HTTPS provider URL can use `MEMBERSHIP_CHECKOUT_URL` (preferred) or `NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_URL`. Manual activation requires the server-only `MEMBERSHIP_ADMIN_KEY`. A development-only demo code can use `MEMBERSHIP_DEMO_CODE`; it is unavailable in production. Never put secrets in `NEXT_PUBLIC_*` variables.
-- **Daily check-in reward:** The reward amount and 24-hour/streak logic are in the `claim_tag_daily_checkin` database function in that migration. Its authenticated API route is `app/api/account/checkin/route.ts`.
+- **Daily check-in reward:** The seven-day reward schedule and 24-hour/streak logic are in the `claim_tag_daily_checkin` database function in that migration. Its authenticated API route is `app/api/account/checkin/route.ts`.
 
 Apply the Supabase migration before deploying the related API updates.
 
@@ -64,14 +64,15 @@ Apply the Supabase migration before deploying the related API updates.
    ```
    Use `rejected` instead of `approved` if payment is not verified. Never send the admin key to the browser or a customer.
 6. **Local testing:** Set `MEMBERSHIP_DEMO_CODE` in local `.env.local`, run the app with `npm run dev`, sign in, and enter that code under Development demo activation. It grants a 30-day demo membership only when `NODE_ENV` is not production; the code is never returned by the API.
-7. After Stripe webhook confirmation or demo activation, the profile API refreshes membership state. For manual approvals, use **Check membership status** in the modal. An active membership disables pop-up ads and enables the 25-coin daily check-in; returning to a success URL alone never activates membership.
+7. After Stripe webhook confirmation or demo activation, the profile API refreshes membership state. For manual approvals, use **Check membership status** in the modal. An active membership disables pop-up ads; daily check-ins are separate and available to every signed-in account.
 
 The Account section hides sign-in controls for an authenticated session. The Detail Profiler is a separate popup shown after sign-in when username or full name is missing; the username field is added by `20261208120000_membership_requests_and_usernames.sql`. Apply the profile-detail and username migrations before deploying the updated profile API.
 
 ### Daily check-ins and coin rewards
 
-1. The shop check-in panel uses the existing profile coin balance. `app/api/account/checkin/route.ts` authenticates the user and invokes `claim_tag_daily_checkin`.
-2. The database function locks the profile, enforces a 24-hour interval using server time, calculates a consecutive UTC-date streak, and adds 25 coins atomically. Adjust the reward in the function's `v_reward` declaration.
+1. The draggable floating board appears on the dashboard for signed-in accounts. It can be hidden and reopened from **More → Daily check-in**. `app/api/account/checkin/route.ts` authenticates the user and invokes `claim_tag_daily_checkin`.
+2. The database function locks the profile and enforces a 24-hour interval using server time. Its seven-day rewards are 15, 25, 35, 45, 55, 60, and 65 coins (300 total); the streak resets after more than 48 hours without a check-in and cycles back to day 1 after day 7. Apply `20261209100000_daily_checkin_300_coin_cycle.sql` to the hosted database before deploying.
+3. Newly printed QR tags open the website wrapper and offer an install option or **Continue on website**. Cloud finder reports are saved online even when the owner is offline; the finder needs an internet connection to submit.
 
 ### Centrally configured pop-up ads
 
@@ -113,7 +114,7 @@ Edit the six palette variables and Settings options in `public/Locatelly-prototy
 
 - [ ] A free signed-in user sees the configured pop-up ad; turning the central ad setting off hides it.
 - [ ] After a successful membership payment and webhook confirmation, the user's profile shows an active membership and no pop-up ads appear for that user. An expired membership no longer hides ads.
-- [ ] A signed-in member can claim 25 coins after each 24-hour interval; the database rejects early claims and updates streaks.
+- [ ] A signed-in account can claim the correct day of the 15/25/35/45/55/60/65 coin cycle after each 24-hour interval; the database rejects early claims and resets a streak after a gap longer than 48 hours.
 - [ ] `#00008B` is the default background; Blue, Green, Red, Yellow, Purple, and Teal palettes switch and persist independently of light/dark appearance settings.
 - [ ] Updating `config/ads.ts` changes popup content, enablement, frequency, and cooldown.
 - [ ] The new logo appears on the intro and welcome screens, web header, browser/PWA icon, push notifications, and installed home-screen icon.

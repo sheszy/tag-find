@@ -69,6 +69,7 @@ alter table public.messages enable row level security;
 revoke all on public.tag_profiles, public.tag_cosmetic_catalog,
   public.tag_claim_sessions, public.messages from anon, authenticated;
 grant select on public.tag_profiles to authenticated;
+drop policy if exists "Users can read their own Locatelly profile" on public.tag_profiles;
 create policy "Users can read their own Locatelly profile"
   on public.tag_profiles for select to authenticated
   using (auth.uid() = user_id);

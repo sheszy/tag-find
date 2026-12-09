@@ -73,7 +73,7 @@ export async function GET(request: Request) {
       ...storedProfile,
       is_member: activeMember,
       next_checkin_at: nextCheckinAt,
-      checkin_available: activeMember && (!nextCheckinAt || Date.parse(nextCheckinAt) <= now),
+      checkin_available: !nextCheckinAt || Date.parse(nextCheckinAt) <= now,
     };
     return NextResponse.json({ user, profile });
   } catch (error) {

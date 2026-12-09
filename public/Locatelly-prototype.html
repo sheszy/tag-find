@@ -391,7 +391,9 @@
                 background: rgba(255,255,255,.97);
                 box-shadow: 0 -8px 24px rgba(15,23,42,.08);
                 backdrop-filter: blur(14px);
+                pointer-events: none;
             }
+            .finder-quick-actions > button { pointer-events: auto; }
             .finder-focus .app-mobile-tabbar { display: none; }
             .finder-focus { padding-bottom: 6rem; }
             .recovery-step { font-size: .55rem; }
@@ -825,6 +827,7 @@
                             </div>
                         </div>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('shop')"><i class="fa-solid fa-store w-4 text-slate-400"></i> Cosmetic Shop</button>
+                        <button id="menu-daily-checkin-button" class="app-menu-link hidden" role="menuitem" onclick="showDailyCheckinBoard()"><i class="fa-solid fa-calendar-check w-4 text-slate-400"></i> Daily check-in</button>
                         <button id="menu-edit-profile-button" class="app-menu-link hidden" role="menuitem" onclick="openProfileSetupModal()"><i class="fa-solid fa-user-pen w-4 text-slate-400"></i> Edit profile</button>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('settings')"><i class="fa-solid fa-sliders w-4 text-slate-400"></i> Settings</button>
                         <button class="app-menu-link" role="menuitem" onclick="openUserGuide()"><i class="fa-solid fa-book-open w-4 text-slate-400"></i> How to use Locatelly</button>
@@ -1074,6 +1077,9 @@
                             <i class="fa-solid fa-shield-halved mt-0.5" aria-hidden="true"></i>
                             <span><strong>Your identity is protected.</strong> The owner receives your anonymous message and optional GPS pin. If you attach GPS, those coordinates are sent with the report and stored in the owner's cloud item. Your name and contact details are not requested.</span>
                         </div>
+                        <p class="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-900">
+                            An internet connection is needed to send this notice. If the owner is offline, the report stays saved online and will be available when they reconnect.
+                        </p>
 
                         <!-- Auto GPS Location Button -->
                         <div>
@@ -1103,8 +1109,9 @@
                     <section id="handoff-confirmation" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-3" aria-labelledby="handoff-heading">
                         <div>
                             <h3 id="handoff-heading" class="text-sm font-bold text-emerald-950">Verify a secure handoff</h3>
-                            <p id="handoff-description" class="mt-1 text-xs text-emerald-800">Ask the owner for the temporary 4-digit code after meeting in a safe public place.</p>
+                            <p id="handoff-description" class="mt-1 text-xs text-emerald-800">Meet in a safe public place and ask the owner for the temporary 4-digit code. Sign in before verifying: successful verification marks the item returned and awards 100 coins to your account.</p>
                         </div>
+                        <button id="handoff-signin-button" type="button" onclick="switchView('settings')" class="hidden rounded-lg border border-emerald-700 bg-white px-3 py-2 text-xs font-bold text-emerald-900">Sign in to earn return coins</button>
                         <form onsubmit="verifyHandoff(event)" class="flex gap-2">
                             <input id="handoff-pin-input" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" class="min-w-0 flex-1 rounded-lg border border-emerald-300 px-3 py-2 text-sm" placeholder="4-digit code">
                             <button id="handoff-verify-button" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white" type="submit">Verify return</button>
@@ -1242,16 +1249,9 @@
                 <p id="membership-status" class="mt-2 text-sm text-slate-700" aria-live="polite">Sign in to see membership options.</p>
                 <ul class="mt-3 list-disc space-y-1 pl-5 text-xs text-slate-700">
                     <li>No pop-up ads while your membership is active</li>
-                    <li>Daily check-ins with a streak and claimable coins</li>
-                    <li>25 bonus coins for each eligible daily check-in</li>
+                    <li>Daily check-ins are available to every signed-in account from the floating check-in board</li>
                 </ul>
                 <button id="membership-checkout-button" type="button" onclick="openMembershipCheckout()" class="mt-4 bg-indigo-700 px-4 py-3 text-xs font-bold text-white">Upgrade membership</button>
-                <div id="daily-checkin-panel" class="mt-4 border-t-2 border-slate-200 pt-4">
-                    <p class="text-sm font-bold text-slate-900">Daily member check-in</p>
-                    <p id="daily-checkin-status" class="mt-1 text-xs text-slate-600" aria-live="polite">Active members can claim 25 coins every 24 hours.</p>
-                    <button id="daily-checkin-button" type="button" onclick="claimDailyCheckin()" class="mt-3 bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white">Check in and claim 25 coins</button>
-                    <p id="daily-checkin-streak" class="mt-2 text-xs font-semibold text-slate-700"></p>
-                </div>
             </article>
             <p id="shop-account-note" class="border-2 border-amber-700 bg-amber-50 p-3 text-xs text-amber-900" role="status">Sign in in Settings to purchase and equip account-synced cosmetics.</p>
             <div id="shop-items" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
@@ -1310,7 +1310,63 @@
         <button data-view-nav="partners" onclick="switchView('partners')" class="app-nav-tab"><i class="fa-solid fa-building-shield"></i><span>Desk</span></button>
     </nav>
 
+    <aside id="daily-checkin-widget" class="hidden fixed left-2 top-1/2 z-[80] flex max-w-[9rem] -translate-y-1/2 flex-col items-center gap-1 rounded-2xl border-2 border-slate-900 bg-white p-2 text-center shadow-[4px_4px_0_#111827]" aria-label="Movable daily check-in shortcut">
+        <button id="daily-checkin-drag-handle" type="button" class="w-full cursor-grab touch-none rounded-lg bg-slate-100 py-1 text-[10px] font-bold text-slate-600 active:cursor-grabbing" aria-label="Move daily check-in shortcut" title="Drag to move; use arrow keys to reposition">
+            <i class="fa-solid fa-grip" aria-hidden="true"></i> MOVE
+        </button>
+        <button type="button" onclick="openDailyCheckinBoard()" class="w-full rounded-xl bg-emerald-600 px-2 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+            <i class="fa-solid fa-calendar-check mr-1" aria-hidden="true"></i> Check in
+            <span id="daily-checkin-widget-progress" class="mt-1 block text-[10px] font-semibold text-emerald-100">7-day rewards</span>
+        </button>
+        <button type="button" onclick="hideDailyCheckinWidget()" class="w-full rounded-lg py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-100" aria-label="Hide daily check-in shortcut">
+            Hide
+        </button>
+    </aside>
+
     <!-- ==================== MODALS ==================== -->
+
+    <div id="modal-scan-app-choice" class="modal-overlay hidden fixed inset-0 z-[105] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="scan-app-choice-title">
+        <article class="w-full max-w-md rounded-2xl border-2 border-slate-900 bg-white p-5 shadow-[6px_6px_0_#111827]">
+            <div class="flex items-start gap-3">
+                <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><i class="fa-solid fa-qrcode text-xl" aria-hidden="true"></i></div>
+                <div>
+                    <p class="pixel-label text-[9px] text-emerald-700">LOCATELLY TAG</p>
+                    <h2 id="scan-app-choice-title" class="mt-1 text-xl font-bold text-slate-900">How would you like to continue?</h2>
+                </div>
+            </div>
+            <p class="mt-3 text-sm leading-relaxed text-slate-600">View the item and contact its owner here, or install Locatelly on your device for quicker access next time.</p>
+            <button type="button" onclick="requestLocatellyInstall()" class="mt-5 w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-800">
+                <i class="fa-solid fa-download mr-2" aria-hidden="true"></i>Install Locatelly
+            </button>
+            <button type="button" onclick="closeModal('modal-scan-app-choice')" class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                Continue on website
+            </button>
+            <p id="scan-install-status" class="mt-3 text-xs leading-relaxed text-slate-500" aria-live="polite">Installation is offered by supported browsers. If no prompt appears, use your browser menu to choose “Install app” or “Add to Home screen”.</p>
+        </article>
+    </div>
+
+    <div id="modal-daily-checkin-board" class="modal-overlay hidden fixed inset-0 z-[110] grid place-items-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-labelledby="daily-checkin-heading">
+        <article class="w-full max-w-lg overflow-hidden rounded-2xl border-2 border-slate-900 bg-white shadow-[6px_6px_0_#111827]">
+            <header class="bg-gradient-to-r from-emerald-700 to-teal-800 p-5 text-white">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <p class="pixel-label text-[9px] text-emerald-100">DAILY COIN REWARDS</p>
+                        <h2 id="daily-checkin-heading" class="mt-1 text-2xl font-bold">7-day check-in</h2>
+                        <p class="mt-1 text-xs text-emerald-50">Check in every 24 hours. Complete all 7 days to earn 300 coins.</p>
+                    </div>
+                    <button type="button" onclick="closeModal('modal-daily-checkin-board')" class="grid h-9 w-9 place-items-center rounded-lg bg-white/15 text-xl hover:bg-white/25" aria-label="Close daily check-in">×</button>
+                </div>
+            </header>
+            <div class="space-y-4 p-5">
+                <div id="daily-checkin-days" class="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Seven-day reward progress"></div>
+                <p id="daily-checkin-board-status" class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700" aria-live="polite"></p>
+                <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" onclick="closeModal('modal-daily-checkin-board')" class="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Close</button>
+                    <button id="daily-checkin-claim-button" type="button" onclick="claimDailyCheckin()" class="rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-400">Claim daily reward</button>
+                </div>
+            </div>
+        </article>
+    </div>
 
     <!-- Entry Privacy & Permissions Modal -->
     <div id="modal-entry-permissions" class="modal-overlay fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 hidden">
@@ -1803,7 +1859,8 @@
                 formTitle: 'Send Anonymous Notice to Owner', privacy: 'Your identity is protected. The owner receives your anonymous message and optional GPS pin. Your name and contact details are not requested.',
                 gps: 'Attach My Current GPS Location', notes: 'Where is the item right now? / Message *',
                 photo: 'Photo of the item or where you left it (optional)', send: 'Notify Owner Now',
-                handoff: 'Verify a secure handoff', handoffText: 'Ask the owner for the temporary 4-digit code after meeting in a safe public place.',
+                handoff: 'Verify a secure handoff', handoffText: 'Meet in a safe public place and ask the owner for the temporary 4-digit code. Sign in before verifying: success marks the item returned and awards 100 coins to your account.',
+                handoffSignIn: 'Sign in to earn return coins',
                 verify: 'Verify return', code: '4-digit code'
             },
             es: {
@@ -1812,7 +1869,8 @@
                 formTitle: 'Enviar aviso anónimo al propietario', privacy: 'Tu identidad está protegida. El propietario recibe tu mensaje anónimo y la ubicación GPS opcional. No se solicitan tu nombre ni tus datos de contacto.',
                 gps: 'Adjuntar mi ubicación GPS', notes: '¿Dónde está el artículo? / Mensaje *',
                 photo: 'Foto del artículo o del lugar (opcional)', send: 'Avisar al propietario',
-                handoff: 'Verificar entrega segura', handoffText: 'Pide al propietario el código temporal de 4 dígitos después de reunirse en un lugar público seguro.',
+                handoff: 'Verificar entrega segura', handoffText: 'Reúnete en un lugar público seguro y pide al propietario el código temporal de 4 dígitos. Inicia sesión antes de verificar: la devolución se registrará y recibirás 100 monedas.',
+                handoffSignIn: 'Inicia sesión para recibir monedas',
                 verify: 'Verificar devolución', code: 'Código de 4 dígitos'
             },
             zh: {
@@ -1821,7 +1879,8 @@
                 formTitle: '匿名通知所有者', privacy: '你的身份受到保护。所有者会收到匿名留言和可选的 GPS 位置。不会要求提供姓名或联系方式。',
                 gps: '附加我的 GPS 位置', notes: '物品现在在哪里？/ 留言 *',
                 photo: '物品或放置地点的照片（可选）', send: '通知所有者',
-                handoff: '验证安全交接', handoffText: '在安全的公共场所会面后，请向所有者索取临时四位数代码。',
+                handoff: '验证安全交接', handoffText: '请在安全的公共场所会面并向所有者索取临时四位数代码。验证前请先登录：成功后物品将标记为已归还，你的账户将获得 100 枚金币。',
+                handoffSignIn: '登录并赚取归还奖励',
                 verify: '验证归还', code: '四位数代码'
             },
             ja: {
@@ -1830,7 +1889,8 @@
                 formTitle: '匿名で所有者に通知', privacy: 'あなたの身元は保護されます。匿名メッセージと任意のGPS位置情報が所有者に届きます。氏名や連絡先は不要です。',
                 gps: '現在地をGPSで添付', notes: 'アイテムは現在どこにありますか？ / メッセージ *',
                 photo: 'アイテムまたは場所の写真（任意）', send: '所有者に通知',
-                handoff: '安全な受け渡しを確認', handoffText: '安全な公共の場所で会った後、所有者に一時的な4桁コードを確認してください。',
+                handoff: '安全な受け渡しを確認', handoffText: '安全な公共の場所で会い、所有者から一時的な4桁コードを受け取ってください。確認前にサインインすると、返却が記録され、アカウントに100コインが加算されます。',
+                handoffSignIn: 'サインインしてコインを獲得',
                 verify: '返却を確認', code: '4桁コード'
             },
             ko: {
@@ -1839,7 +1899,8 @@
                 formTitle: '소유자에게 익명 알림 보내기', privacy: '신원은 보호됩니다. 익명 메시지와 선택한 GPS 위치가 소유자에게 전달됩니다. 이름과 연락처는 요청하지 않습니다.',
                 gps: '현재 GPS 위치 첨부', notes: '물품이 지금 어디에 있나요? / 메시지 *',
                 photo: '물품 또는 장소 사진 (선택)', send: '소유자에게 알리기',
-                handoff: '안전한 인계 확인', handoffText: '안전한 공공장소에서 만난 뒤 소유자에게 임시 4자리 코드를 받으세요.',
+                handoff: '안전한 인계 확인', handoffText: '안전한 공공장소에서 만나 소유자에게 임시 4자리 코드를 받으세요. 확인 전에 로그인하면 반환이 기록되고 계정에 코인 100개가 적립됩니다.',
+                handoffSignIn: '로그인하고 반환 코인 받기',
                 verify: '반환 확인', code: '4자리 코드'
             }
         };
@@ -1893,6 +1954,7 @@
             document.querySelector('#finder-form button[type="submit"]').innerHTML = `<i class="fa-solid fa-bell"></i> ${t.send}`;
             document.getElementById('handoff-heading').textContent = t.handoff;
             document.getElementById('handoff-description').textContent = t.handoffText;
+            document.getElementById('handoff-signin-button').textContent = t.handoffSignIn;
             document.getElementById('handoff-verify-button').textContent = t.verify;
             document.getElementById('handoff-pin-input').placeholder = t.code;
         }
@@ -2158,6 +2220,18 @@
         function routeAuthenticatedAccount() {
             activatePrototypeApp();
             updateAccountUI();
+            const scanId = new URLSearchParams(window.location.search).get('scan_id');
+            if (scanId) {
+                const scannedItem = remoteFinderItem?.id === scanId
+                    ? remoteFinderItem
+                    : items.find(item => item.id === scanId);
+                if (scannedItem) {
+                    switchView('finder');
+                    document.getElementById('finder-item-select').value = scannedItem.id;
+                    loadFinderViewForItem(scannedItem.id);
+                }
+                return;
+            }
             if (hasPriorityEntryRoute()) return;
             if (!accountProfile?.username || !accountProfile?.full_name) {
                 openProfileSetupModal();
@@ -2324,7 +2398,10 @@
             document.getElementById('shop-account-note').textContent = signedIn
                 ? 'Your coin balance and unlocked cosmetics are saved to your Locatelly profile.'
                 : 'Sign in in Settings to purchase and equip account-synced cosmetics.';
+            const handoffSignInButton = document.getElementById('handoff-signin-button');
+            if (handoffSignInButton) handoffSignInButton.classList.toggle('hidden', signedIn);
             syncPersonalDetailsControls();
+            renderDailyCheckinWidget();
             renderMembership();
         }
 
@@ -2754,11 +2831,7 @@
         function renderMembership() {
             const status = document.getElementById('membership-status');
             const checkoutButton = document.getElementById('membership-checkout-button');
-            const checkinPanel = document.getElementById('daily-checkin-panel');
-            const checkinStatus = document.getElementById('daily-checkin-status');
-            const checkinButton = document.getElementById('daily-checkin-button');
-            const streak = document.getElementById('daily-checkin-streak');
-            if (!status || !checkoutButton || !checkinPanel || !checkinStatus || !checkinButton || !streak) return;
+            if (!status || !checkoutButton) return;
 
             const member = accountProfile?.is_member === true;
             const expiresAt = accountProfile?.membership_expires_at;
@@ -2766,26 +2839,187 @@
                 const expiry = expiresAt ? ` Expires ${new Date(expiresAt).toLocaleDateString()}.` : '';
                 status.textContent = `Membership active${expiry} — pop-up ads are turned off for your account.`;
                 checkoutButton.classList.add('hidden');
-                checkinPanel.classList.remove('hidden');
-                checkinButton.disabled = accountProfile?.checkin_available !== true;
-                checkinStatus.textContent = accountProfile?.checkin_available
-                    ? 'Your daily 25-coin reward is ready to claim.'
-                    : accountProfile?.next_checkin_at
-                        ? `Your next check-in is available ${new Date(accountProfile.next_checkin_at).toLocaleString()}.`
-                        : 'Your next check-in will be available after 24 hours.';
-                streak.textContent = `Current check-in streak: ${Number(accountProfile?.checkin_streak || 0)} day(s).`;
             } else {
                 checkoutButton.classList.remove('hidden');
-                checkinPanel.classList.add('hidden');
-                checkinButton.disabled = true;
                 status.textContent = membershipPaymentPending
                     ? 'Checkout returned successfully. Waiting for verified payment confirmation to activate your membership.'
                     : expiresAt
                         ? `Your membership expired on ${new Date(expiresAt).toLocaleDateString()}. Upgrade to restore member perks.`
                         : accountUser
-                            ? 'Upgrade for no pop-up ads, daily check-ins, and 25 claimable coins every 24 hours.'
+                            ? 'Upgrade to turn off pop-up ads. Daily check-ins are available separately to every signed-in account.'
                             : 'Sign in or create an account to upgrade and sync membership perks.';
             }
+        }
+
+        function renderDailyCheckinBoard() {
+            const board = document.getElementById('daily-checkin-days');
+            const status = document.getElementById('daily-checkin-board-status');
+            const button = document.getElementById('daily-checkin-claim-button');
+            const widgetProgress = document.getElementById('daily-checkin-widget-progress');
+            if (!board || !status || !button) return;
+
+            const rewards = [15, 25, 35, 45, 55, 60, 65];
+            const nextCheckinAt = accountProfile?.next_checkin_at
+                ? Date.parse(accountProfile.next_checkin_at)
+                : null;
+            const canClaim = !!accountSession
+                && !!accountProfile
+                && (nextCheckinAt === null || nextCheckinAt <= Date.now());
+            const lastCheckinAt = accountProfile?.last_checkin_at
+                ? Date.parse(accountProfile.last_checkin_at)
+                : NaN;
+            const recentStreak = Number.isFinite(lastCheckinAt)
+                && Date.now() - lastCheckinAt <= 48 * 60 * 60 * 1000;
+            let completedDays = recentStreak
+                ? Math.min(7, Math.max(0, Number(accountProfile?.checkin_streak || 0)))
+                : 0;
+            if (completedDays === 7 && canClaim) completedDays = 0;
+            const nextDay = Math.min(7, completedDays + 1);
+
+            board.innerHTML = rewards.map((reward, index) => {
+                const day = index + 1;
+                const isClaimed = day <= completedDays;
+                const isReady = day === nextDay && canClaim;
+                const style = isClaimed
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
+                    : isReady
+                        ? 'border-amber-500 bg-amber-50 text-amber-950 ring-2 ring-amber-200'
+                        : 'border-slate-200 bg-slate-50 text-slate-600';
+                const label = isClaimed
+                    ? '<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Claimed'
+                    : isReady
+                        ? '<i class="fa-solid fa-gift mr-1" aria-hidden="true"></i>Ready'
+                        : 'Coming up';
+                return `<div class="rounded-xl border-2 ${style} p-3 text-center"><p class="text-[10px] font-bold uppercase tracking-wide">Day ${day}</p><p class="my-1 text-lg font-extrabold">${reward}</p><p class="text-[10px] font-semibold">${label}</p></div>`;
+            }).join('');
+
+            if (!accountSession) {
+                status.textContent = 'Sign in to claim the seven-day rewards. Your progress and coins are saved to your account.';
+            } else if (!accountProfile) {
+                status.textContent = 'Loading your check-in progress…';
+            } else if (canClaim) {
+                status.textContent = `Day ${nextDay} is ready: claim ${rewards[nextDay - 1]} coins. Check in once every 24 hours.`;
+            } else if (completedDays === 7) {
+                status.textContent = `All seven days are complete. Your next cycle starts ${Number.isFinite(nextCheckinAt) ? new Date(nextCheckinAt).toLocaleString() : 'after the 24-hour refresh'}.`;
+            } else if (Number.isFinite(nextCheckinAt)) {
+                status.textContent = `Day ${nextDay} unlocks ${new Date(nextCheckinAt).toLocaleString()}. Keep your streak by checking in within 48 hours.`;
+            } else {
+                status.textContent = 'Your next check-in is being loaded.';
+            }
+
+            button.disabled = !canClaim;
+            button.textContent = canClaim ? `Claim Day ${nextDay} · ${rewards[nextDay - 1]} coins` : 'Check-in not ready';
+            if (widgetProgress) {
+                widgetProgress.textContent = canClaim
+                    ? `Day ${nextDay} ready`
+                    : completedDays === 7
+                        ? '7 / 7 complete'
+                        : `Day ${completedDays} / 7`;
+            }
+        }
+
+        function renderDailyCheckinWidget() {
+            const widget = document.getElementById('daily-checkin-widget');
+            const menuButton = document.getElementById('menu-daily-checkin-button');
+            if (!widget) return;
+            const dashboardIsVisible = !document.getElementById('view-dashboard')?.classList.contains('hidden');
+            const hiddenByUser = localStorage.getItem('locatelly_checkin_widget_hidden') === 'true';
+            widget.classList.toggle('hidden', !accountSession || !dashboardIsVisible || hiddenByUser);
+            if (menuButton) menuButton.classList.toggle('hidden', !accountSession);
+            renderDailyCheckinBoard();
+        }
+
+        function hideDailyCheckinWidget() {
+            localStorage.setItem('locatelly_checkin_widget_hidden', 'true');
+            renderDailyCheckinWidget();
+        }
+
+        function openDailyCheckinBoard() {
+            if (!accountSession) {
+                showToast('Sign in to claim daily check-in coins.', 'info');
+                switchView('settings');
+                return;
+            }
+            closeAppMenu();
+            renderDailyCheckinBoard();
+            openModal('modal-daily-checkin-board');
+        }
+
+        function showDailyCheckinBoard() {
+            localStorage.removeItem('locatelly_checkin_widget_hidden');
+            switchView('dashboard');
+            renderDailyCheckinWidget();
+            openDailyCheckinBoard();
+        }
+
+        function bindDailyCheckinWidget() {
+            const widget = document.getElementById('daily-checkin-widget');
+            const handle = document.getElementById('daily-checkin-drag-handle');
+            if (!widget || !handle) return;
+
+            try {
+                const saved = JSON.parse(localStorage.getItem('locatelly_checkin_widget_position') || 'null');
+                if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+                    widget.style.left = `${Math.max(0, Math.min(window.innerWidth - widget.offsetWidth, saved.left))}px`;
+                    widget.style.top = `${Math.max(0, Math.min(window.innerHeight - widget.offsetHeight, saved.top))}px`;
+                    widget.style.transform = 'none';
+                }
+            } catch (error) {
+                console.warn('Could not restore the daily check-in shortcut position:', error);
+            }
+
+            let drag = null;
+            const savePosition = () => {
+                const rect = widget.getBoundingClientRect();
+                localStorage.setItem('locatelly_checkin_widget_position', JSON.stringify({
+                    left: Math.round(rect.left),
+                    top: Math.round(rect.top),
+                }));
+            };
+            const moveTo = (left, top) => {
+                widget.style.left = `${Math.max(0, Math.min(window.innerWidth - widget.offsetWidth, left))}px`;
+                widget.style.top = `${Math.max(0, Math.min(window.innerHeight - widget.offsetHeight, top))}px`;
+                widget.style.transform = 'none';
+            };
+
+            handle.addEventListener('pointerdown', event => {
+                if (event.button !== 0) return;
+                const rect = widget.getBoundingClientRect();
+                drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top, moved: false };
+                handle.setPointerCapture(event.pointerId);
+                event.preventDefault();
+            });
+            handle.addEventListener('pointermove', event => {
+                if (!drag || drag.pointerId !== event.pointerId) return;
+                const deltaX = event.clientX - drag.startX;
+                const deltaY = event.clientY - drag.startY;
+                if (Math.abs(deltaX) + Math.abs(deltaY) > 4) drag.moved = true;
+                if (drag.moved) moveTo(drag.left + deltaX, drag.top + deltaY);
+            });
+            const finishDrag = event => {
+                if (!drag || drag.pointerId !== event.pointerId) return;
+                if (drag.moved) savePosition();
+                drag = null;
+            };
+            handle.addEventListener('pointerup', finishDrag);
+            handle.addEventListener('pointercancel', finishDrag);
+            handle.addEventListener('keydown', event => {
+                const step = event.shiftKey ? 40 : 10;
+                const directions = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+                const direction = directions[event.key];
+                if (!direction) return;
+                event.preventDefault();
+                const rect = widget.getBoundingClientRect();
+                moveTo(rect.left + direction[0], rect.top + direction[1]);
+                savePosition();
+            });
+            window.addEventListener('resize', () => {
+                const rect = widget.getBoundingClientRect();
+                if (rect.left + rect.width > window.innerWidth || rect.top + rect.height > window.innerHeight) {
+                    moveTo(Math.min(rect.left, window.innerWidth - rect.width), Math.min(rect.top, window.innerHeight - rect.height));
+                    savePosition();
+                }
+            });
         }
 
         async function openMembershipCheckout() {
@@ -2920,7 +3154,7 @@
                 await loadAccountProfile();
                 if (accountProfile?.is_member === true) {
                     membershipPaymentPending = false;
-                    feedback.textContent = 'Membership is active. No Pop-Up Ads and daily check-ins are unlocked.';
+                    feedback.textContent = 'Membership is active. Pop-up ads are turned off for your account.';
                     closeModal('modal-membership-checkout');
                     showToast('Your Locatelly membership is active.', 'success');
                 } else {
@@ -2932,18 +3166,36 @@
         }
 
         async function claimDailyCheckin() {
-            const button = document.getElementById('daily-checkin-button');
+            const button = document.getElementById('daily-checkin-claim-button');
+            if (!button) return;
             button.disabled = true;
             try {
                 const accessToken = await getAccountAccessToken();
-                if (!accessToken) throw new Error('Sign in to claim your member check-in.');
+                if (!accessToken) throw new Error('Sign in to claim your daily check-in.');
                 const response = await fetch('/api/account/checkin', {
                     method: 'POST',
                     headers: { Authorization: `Bearer ${accessToken}` },
                 });
                 const result = await response.json().catch(() => ({}));
+                if (response.status === 409 && result.next_checkin_at) {
+                    accountProfile = {
+                        ...(accountProfile || {}),
+                        checkin_available: false,
+                        next_checkin_at: result.next_checkin_at,
+                        checkin_streak: result.checkin_streak
+                    };
+                }
                 if (!response.ok) throw new Error(result.error || 'Could not claim your daily check-in.');
-                showToast(`Daily check-in complete: +${result.coins_awarded} coins.`, 'success');
+                accountProfile = {
+                    ...(accountProfile || {}),
+                    coins: result.coins,
+                    checkin_streak: result.checkin_streak,
+                    last_checkin_at: new Date().toISOString(),
+                    next_checkin_at: result.next_checkin_at,
+                    checkin_available: false
+                };
+                updateAccountUI();
+                showToast(`Day ${result.checkin_streak} complete: +${result.coins_awarded} coins.`, 'success');
                 try {
                     await loadAccountProfile();
                 } catch (refreshError) {
@@ -2957,7 +3209,7 @@
                 }
                 showToast(error.message || 'Could not claim your daily check-in.', 'warning');
             } finally {
-                renderMembership();
+                renderDailyCheckinBoard();
             }
         }
 
@@ -2992,6 +3244,7 @@
         function maybeShowPopupAd() {
             if (!publicAdConfig?.enabled || !membershipStatusResolved || accountProfile?.is_member === true
                 || membershipPaymentPending || !document.body.classList.contains('app-entered')
+                || new URLSearchParams(window.location.search).has('scan_id')
                 || !document.getElementById('view-shop').classList.contains('hidden')
                 || !document.getElementById('popup-ad-modal').classList.contains('hidden')) return;
             const imageUrl = safeAdUrl(publicAdConfig.imageUrl);
@@ -3243,7 +3496,7 @@
                 return;
             }
             if (!accessToken) {
-                showToast('Sign in from Settings before verifying a return and receiving your 100 coins.', 'info');
+                showToast('Sign in from Settings to verify this return. After sign-in, Locatelly will bring you back to this scanned item.', 'info');
                 switchView('settings');
                 return;
             }
@@ -3300,6 +3553,7 @@
             await initializeAccount();
             await loadPublicAdConfig();
             setupPullToRefresh();
+            bindDailyCheckinWidget();
             applyAppSettings();
             syncAppSettingsControls();
             applyFinderLanguage();
@@ -3314,12 +3568,14 @@
             const scanId = urlParams.get('scan_id');
             const fallbackScanItem = decodeQrFallback(urlParams.get('scan_data'), scanId);
             const localScanItem = fallbackScanItem ? null : items.find(item => item.id === scanId);
+            let scanReady = false;
             if (scanId && localScanItem) {
                 activatePrototypeApp();
                 pendingScanCheckpointItemId = scanId;
                 switchView('finder');
                 document.getElementById('finder-item-select').value = scanId;
                 loadFinderViewForItem(scanId);
+                scanReady = true;
             } else if (scanId && fallbackScanItem) {
                 activatePrototypeApp();
                 remoteFinderItem = fallbackScanItem;
@@ -3331,6 +3587,7 @@
                 document.getElementById('finder-mode-notice').innerHTML = '<strong class="font-semibold">Offline QR recovery page:</strong> This tag was printed without cloud publishing. Finder reports are unavailable; use the printed contact details to reach the owner.';
                 populateFinderSelect();
                 loadFinderViewForItem(remoteFinderItem.id);
+                scanReady = true;
             } else if (scanId) {
                 activatePrototypeApp();
                 switchView('finder');
@@ -3347,6 +3604,7 @@
                     populateFinderSelect();
                     loadFinderViewForItem(remoteFinderItem.id);
                     document.querySelector('#view-finder > .bg-amber-50').classList.add('hidden');
+                    scanReady = true;
                 } catch (error) {
                     showToast(error.message || 'Could not load this QR tag. Check your connection and try again.', 'error');
                 }
@@ -3355,6 +3613,15 @@
             } else if (sessionStorage.getItem('locatelly_guest_mode') === 'active') {
                 activatePrototypeApp();
                 showFirstUseGuide();
+            }
+            if (scanReady) {
+                window.setTimeout(() => {
+                    if (!locatellyNativeApp
+                        && !window.navigator.standalone
+                        && !window.matchMedia('(display-mode: standalone)').matches) {
+                        openModal('modal-scan-app-choice');
+                    }
+                }, 180);
             }
             if (urlParams.get('membership') === 'success') {
                 membershipPaymentPending = !!accountSession && accountProfile?.is_member !== true;
@@ -3454,6 +3721,7 @@
             }
             const activeView = document.getElementById(`view-${viewName}`);
             playEntryAnimation(activeView);
+            renderDailyCheckinWidget();
             if (viewName === 'dashboard') {
                 renderDashboard();
             } else if (viewName === 'scanner') {
@@ -5156,7 +5424,7 @@
         }
 
         function getItemQrPayload(item) {
-            const url = new URL(window.location.pathname, window.location.origin);
+            const url = new URL('/', window.location.origin);
             url.searchParams.set('scan_id', getPublicItemId(item));
             if (!hasCloudItemId(item)) url.searchParams.set('scan_data', encodeQrFallback(item));
             return url.toString();
@@ -6286,6 +6554,19 @@
         }
 
         function setLocatellyInstallState(outcome) {
+            const scanStatus = document.getElementById('scan-install-status');
+            if (scanStatus) {
+                const scanMessages = {
+                    available: 'Your browser can install Locatelly on this device.',
+                    installed: 'Locatelly is installed. You can continue using this scanned item.',
+                    accepted: 'The install prompt was opened. Finish the installation in your browser.',
+                    dismissed: 'The install prompt was dismissed. You can continue on the website or try again.',
+                    error: 'The browser could not open its install prompt. Use the browser menu to install the app.',
+                    redirecting: 'Opening the app website so your browser can offer installation.',
+                    unavailable: 'Install is not available right now. Use your browser menu to choose “Install app” or “Add to Home screen”.'
+                };
+                if (scanMessages[outcome]) scanStatus.textContent = scanMessages[outcome];
+            }
             const button = document.getElementById('pwa-install-button');
             const status = document.getElementById('pwa-install-status');
             if (!button || !status) return;
@@ -6306,6 +6587,10 @@
                 button.disabled = false;
                 button.textContent = 'Check install options';
                 status.textContent = 'Chrome could not open the install prompt. Use Chrome’s menu to install the app.';
+            } else if (outcome === 'redirecting') {
+                button.disabled = true;
+                button.textContent = 'Opening app website…';
+                status.textContent = 'Opening the app website so your browser can offer installation.';
             } else {
                 button.disabled = false;
                 button.innerHTML = '<i class="fa-solid fa-circle-info mr-2"></i>How to install';
@@ -6319,6 +6604,14 @@
                 return;
             }
             if (window.parent === window) {
+                const scanParams = new URLSearchParams(location.search);
+                if (scanParams.has('scan_id') && location.pathname !== '/') {
+                    setLocatellyInstallState('redirecting');
+                    const appUrl = new URL('/', location.origin);
+                    appUrl.search = location.search;
+                    location.assign(appUrl.toString());
+                    return;
+                }
                 setLocatellyInstallState('unavailable');
                 return;
             }
