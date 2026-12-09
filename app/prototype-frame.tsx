@@ -18,6 +18,7 @@ export function PrototypeFrame({ src }: { src: string }) {
   const [loading, setLoading] = useState(true);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const installPromptRef = useRef<InstallPromptEvent | null>(null);
+  const pendingOAuthCallbackRef = useRef<string | null>(null);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -29,6 +30,38 @@ export function PrototypeFrame({ src }: { src: string }) {
         "--app-background",
         color && /^#[0-9a-f]{6}$/i.test(color) ? color : "#00008B",
       );
+    };
+
+    const syncAccountSession = () => {
+      const frameWindow = frame.contentWindow;
+      if (!frameWindow) return;
+      const storedSession = localStorage.getItem("locatelly_account_session");
+      if (!storedSession) return;
+      try {
+        const session: unknown = JSON.parse(storedSession);
+        if (
+          !session
+          || typeof session !== "object"
+          || !("accessToken" in session)
+          || typeof session.accessToken !== "string"
+          || !("refreshToken" in session)
+          || typeof session.refreshToken !== "string"
+        ) {
+          return;
+        }
+        frameWindow.postMessage(
+          { type: "locatelly-account-session", session },
+          window.location.origin,
+        );
+      } catch (error) {
+        console.error("Could not read the saved Locatelly account session:", error);
+      }
+    };
+
+    const handleAccountSessionStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === "locatelly_account_session") {
+        syncAccountSession();
+      }
     };
 
     const handleLoad = () => {
@@ -52,14 +85,25 @@ export function PrototypeFrame({ src }: { src: string }) {
         },
         window.location.origin,
       );
+      syncAccountSession();
+      const pendingOAuthCallback = pendingOAuthCallbackRef.current;
+      if (pendingOAuthCallback) {
+        frame.contentWindow?.postMessage(
+          { type: "locatelly-oauth-callback", url: pendingOAuthCallback },
+          window.location.origin,
+        );
+        pendingOAuthCallbackRef.current = null;
+      }
     };
 
     frame.addEventListener("load", handleLoad);
     window.addEventListener("storage", syncThemeBackground);
+    window.addEventListener("storage", handleAccountSessionStorage);
     if (frame.contentDocument?.readyState === "complete") handleLoad();
     return () => {
       frame.removeEventListener("load", handleLoad);
       window.removeEventListener("storage", syncThemeBackground);
+      window.removeEventListener("storage", handleAccountSessionStorage);
     };
   }, [src]);
 
@@ -106,10 +150,15 @@ export function PrototypeFrame({ src }: { src: string }) {
       } catch (error) {
         console.error("Could not close the Google sign-in browser:", error);
       }
-      frameRef.current?.contentWindow?.postMessage(
-        { type: "locatelly-oauth-callback", url },
-        window.location.origin,
-      );
+      const frameWindow = frameRef.current?.contentWindow;
+      if (frameWindow && frameRef.current?.contentDocument?.readyState === "complete") {
+        frameWindow.postMessage(
+          { type: "locatelly-oauth-callback", url },
+          window.location.origin,
+        );
+      } else {
+        pendingOAuthCallbackRef.current = url;
+      }
     };
 
     const appUrlListener = Capacitor.isNativePlatform()

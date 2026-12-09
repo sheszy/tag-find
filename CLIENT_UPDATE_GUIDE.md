@@ -38,7 +38,7 @@ Apply the Supabase migration before deploying the related API updates.
 ### What is already here
 
 - The sign-in and guest welcome screen is `#welcome-screen`; its form is `#account-auth-form` and calls `handleAccountAuth()`.
-- After Google sign-in, `#modal-profile-setup` collects first-use profile details and `#modal-user-guide` explains tagging, printing, and scanning. The guide remains available from the app menu.
+- After sign-in, the app opens `#view-settings` and scrolls to the Detail Profiler in `#personal-details-panel`. The quick-start guide explains tagging, printing, and scanning and remains available from the app menu.
 - The account and appearance settings are in `#view-settings`. The cosmetic shop is `#view-shop`; it is rendered by `renderShop()`.
 - Signed-in account state is loaded by `loadAccountProfile()` in `public/Locatelly-prototype.html`, through `app/api/account/profile/route.ts`.
 - Supabase table `public.tag_profiles` already stores `user_id`, `coins`, `unlocked_items`, and `customizations`. The migration that creates it is `supabase/migrations/20261107000000_locatelly_accounts_rewards_cosmetics.sql`.

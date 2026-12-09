@@ -14,9 +14,12 @@ export default function AuthCallback() {
     async function completeSignIn() {
       try {
         const callbackUrl = new URL(window.location.href);
+        const callbackHash = new URLSearchParams(callbackUrl.hash.slice(1));
         const providerError =
           callbackUrl.searchParams.get("error_description") ||
-          callbackUrl.searchParams.get("error");
+          callbackUrl.searchParams.get("error") ||
+          callbackHash.get("error_description") ||
+          callbackHash.get("error");
         const code = callbackUrl.searchParams.get("code");
         const codeVerifier =
           localStorage.getItem("locatelly_google_code_verifier") ||
@@ -25,24 +28,45 @@ export default function AuthCallback() {
         localStorage.removeItem("locatelly_google_code_verifier");
         sessionStorage.removeItem("locatelly_google_code_verifier");
         if (providerError) throw new Error(providerError);
-        if (!code || !codeVerifier) {
-          throw new Error("The Google sign-in session expired. Please try again.");
+
+        let session: { accessToken: string; refreshToken: string; expiresIn: number };
+        let user: { id?: string; email?: string } | null = null;
+        if (code) {
+          if (!codeVerifier) {
+            throw new Error("The Google sign-in session expired. Please try again.");
+          }
+          const response = await fetch("/api/account/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "oauth-exchange", code, codeVerifier }),
+            cache: "no-store",
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.session?.accessToken || !result.session?.refreshToken) {
+            throw new Error(result.error || "Could not finish Google sign-in.");
+          }
+          session = result.session;
+          user = result.user || null;
+        } else {
+          const accessToken = callbackHash.get("access_token") || callbackUrl.searchParams.get("access_token");
+          const refreshToken = callbackHash.get("refresh_token") || callbackUrl.searchParams.get("refresh_token");
+          if (!accessToken || !refreshToken) {
+            throw new Error("The Google sign-in response did not include a session.");
+          }
+          session = {
+            accessToken,
+            refreshToken,
+            expiresIn: Number(callbackHash.get("expires_in") || callbackUrl.searchParams.get("expires_in") || 3600),
+          };
         }
 
-        const response = await fetch("/api/account/auth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "oauth-exchange", code, codeVerifier }),
-          cache: "no-store",
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.session?.accessToken || !result.session?.refreshToken) {
-          throw new Error(result.error || "Could not finish Google sign-in.");
+        const expiresIn = Number(session.expiresIn || 3600);
+        if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
+          throw new Error("The Google sign-in session had an invalid expiry.");
         }
-
-        const expiresIn = Number(result.session.expiresIn || 3600);
         localStorage.setItem("locatelly_account_session", JSON.stringify({
-          ...result.session,
+          ...session,
+          ...(user ? { user } : {}),
           expiresAt: Date.now() + expiresIn * 1000,
         }));
         window.location.replace("/");
