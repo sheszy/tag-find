@@ -71,7 +71,7 @@ The Account section hides sign-in controls for an authenticated session. The Det
 ### Daily check-ins and coin rewards
 
 1. The draggable floating board appears on the dashboard for signed-in accounts. It can be hidden and reopened from **More → Daily check-in**. `app/api/account/checkin/route.ts` authenticates the user and invokes `claim_tag_daily_checkin`.
-2. The database function locks the profile and enforces a 24-hour interval using server time. Its seven-day rewards are 15, 25, 35, 45, 55, 60, and 65 coins (300 total); the streak resets after more than 48 hours without a check-in and cycles back to day 1 after day 7. Apply `20261209100000_daily_checkin_300_coin_cycle.sql` to the hosted database before deploying.
+2. The database function locks the profile and enforces a 24-hour interval using server time. Its seven-day rewards are 15, 25, 35, 45, 55, 60, and 65 coins (300 total); the streak resets after more than 48 hours without a check-in and cycles back to day 1 after day 7. Apply `20261209100000_daily_checkin_300_coin_cycle.sql`, then `20261210000000_fix_daily_checkin_coins_ambiguity.sql`, to the hosted database before deploying. The follow-up migration qualifies the profile's `coins` column to avoid ambiguity with the RPC's `coins` output field.
 3. Newly printed QR tags open the website wrapper and offer an install option or **Continue on website**. Cloud finder reports are saved online even when the owner is offline; the finder needs an internet connection to submit.
 
 ### Centrally configured pop-up ads
