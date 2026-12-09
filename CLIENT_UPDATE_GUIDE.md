@@ -2,11 +2,33 @@
 
 The current app is a Next.js wrapper around one shared HTML app, not a set of separate React screens: most app UI and its JavaScript live in `public/Locatelly-prototype.html`.
 
+## Android QR camera and cross-device printed tags
+
+The Android manifest declares `android.permission.CAMERA` and the optional camera hardware feature. Capacitor's `BridgeActivity` installs its `BridgeWebChromeClient`, which requests the Android runtime camera permission and grants WebView `VIDEO_CAPTURE` requests. The scanner asks for the rear camera; **Scan QR from Photo** is available if camera access is unavailable. Rebuild and reinstall the APK after changing Android permissions. The scanner and QR page updates in `public/Locatelly-prototype.html` must also be deployed to the site configured by `LOCATELLY_URL`.
+
+Cloud-backed tags are stored in **`public.tag_items`** (not a table named `items`) by `POST /api/public/items`. The server uses the service-role key; do not grant anonymous clients direct table access or expose that key.
+
+1. In Supabase SQL Editor, run [`supabase/migrations/20261105000000_cross_device_reports.sql`](./supabase/migrations/20261105000000_cross_device_reports.sql). This is the exact schema and RLS setup for `tag_items`, finder reports, and rate limits: it enables RLS, revokes direct `anon`/`authenticated` access, and grants the server's `service_role` the needed table access. Run the subsequent cross-device migrations listed in `README.md` for handoff, claim, and report features.
+2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) in the Next.js server environment. `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY` is also needed for signed-in finder and account features. Keep all keys server-side; never use a `NEXT_PUBLIC_` prefix for the service-role/secret key.
+3. Deploy the Next.js API routes and updated `Locatelly-prototype.html` together. Register a new item and confirm its QR status says **Cross-phone reports enabled** before printing for cloud reports. The owner browser must remain online for live report polling.
+4. If Supabase is unavailable when an item is registered, its QR embeds only a compact recovery snapshot (item name, owner display name, and lost/safe status) so another device still opens a read-only recovery page. The snapshot does not contain contact details or permit cloud reports; use the contact printed on the physical tag. Configure Supabase and register the item again to create a cloud-backed tag. QR codes printed before this update without a cloud ID or embedded snapshot cannot be repaired remotely—reprint those tags after registering the item.
+5. To test scanning, open **Scanner → Start Camera Stream** and allow camera access, or choose **Scan QR from Photo**. On Android, run `npx cap sync android`, rebuild the APK, and reinstall it so the camera permission is present.
+
+## Android Google sign-in returns to the website
+
+The Capacitor app loads the deployed site configured by `LOCATELLY_URL` in `capacitor.config.ts`. The web OAuth changes must be deployed to that site; `npx cap sync android` only synchronizes the Android project and does not publish the website. The native flow in the deployed `public/Locatelly-prototype.html` must send the `com.locatelly.app://login-callback` redirect to the parent Capacitor app, which opens it through `@capacitor/browser` and receives the callback through `@capacitor/app`.
+
+1. Deploy the current web app to the exact HTTPS host used by the Android build (currently `https://locatelly.vercel.app`). Verify the deployed `Locatelly-prototype.html` includes the native OAuth callback `com.locatelly.app://login-callback`; an old deployment sends users to the web `/auth/callback` and can leave them in Chrome/PWA.
+2. In **Supabase → Authentication → URL Configuration → Redirect URLs**, add the exact URI `com.locatelly.app://login-callback`. Keep the Site URL set to the HTTPS Locatelly site.
+3. In **Google Cloud Console**, keep the Google OAuth client's redirect URI set to Supabase's callback, `https://<project-ref>.supabase.co/auth/v1/callback`. Do not replace it with the Android deep link; the deep link is Supabase's post-login redirect back into the app.
+4. If the installed APK predates the deep-link intent filter, rebuild and reinstall it after syncing: run `npx cap sync android`, then build/install the Android APK. The manifest must register scheme `com.locatelly.app` and host `login-callback`.
+5. Test from **Continue with Google inside the installed Android app**. Chrome Custom Tab may open for Google authentication, but after approval it should close and return to Locatelly in the native app. Desktop/mobile web sign-in should continue to use `/auth/callback`.
+
 ## Client update customization points
 
 - **Pop-up advertisement:** Edit `config/ads.ts` (`enabled`, title, image URL, CTA, display frequency, and cooldown). The public settings are served by `app/api/ads/config/route.ts`; paid members are excluded by the shared popup logic in `public/Locatelly-prototype.html`.
 - **Theme palettes:** Change the Settings palette selector and palette CSS variables in `public/Locatelly-prototype.html`. The available palette IDs are `blue`, `green`, `red`, `yellow`, `purple`, `teal`, `black`, and `white`; the current palette is cached in `localStorage` and synchronized through `app/api/account/profile/route.ts`.
-- **Membership:** Stripe configuration uses `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRICE_ID`, and `STRIPE_WEBHOOK_SECRET`; manual server activation requires `MEMBERSHIP_ADMIN_KEY`. Add these to the deployment environment, not client-side code. The membership and daily check-in schema/RPCs are in `supabase/migrations/20261207000000_membership_themes_checkins.sql`.
+- **Membership:** Dynamic Stripe checkout uses `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`, and `NEXT_PUBLIC_APP_URL`. A hosted Stripe Payment Link, PayMongo link, or other HTTPS provider URL can use `MEMBERSHIP_CHECKOUT_URL` (preferred) or `NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_URL`. Manual activation requires the server-only `MEMBERSHIP_ADMIN_KEY`. A development-only demo code can use `MEMBERSHIP_DEMO_CODE`; it is unavailable in production. Never put secrets in `NEXT_PUBLIC_*` variables.
 - **Daily check-in reward:** The reward amount and 24-hour/streak logic are in the `claim_tag_daily_checkin` database function in that migration. Its authenticated API route is `app/api/account/checkin/route.ts`.
 
 Apply the Supabase migration before deploying the related API updates.
@@ -16,6 +38,7 @@ Apply the Supabase migration before deploying the related API updates.
 ### What is already here
 
 - The sign-in and guest welcome screen is `#welcome-screen`; its form is `#account-auth-form` and calls `handleAccountAuth()`.
+- After Google sign-in, `#modal-profile-setup` collects first-use profile details and `#modal-user-guide` explains tagging, printing, and scanning. The guide remains available from the app menu.
 - The account and appearance settings are in `#view-settings`. The cosmetic shop is `#view-shop`; it is rendered by `renderShop()`.
 - Signed-in account state is loaded by `loadAccountProfile()` in `public/Locatelly-prototype.html`, through `app/api/account/profile/route.ts`.
 - Supabase table `public.tag_profiles` already stores `user_id`, `coins`, `unlocked_items`, and `customizations`. The migration that creates it is `supabase/migrations/20261107000000_locatelly_accounts_rewards_cosmetics.sql`.
@@ -24,10 +47,26 @@ Apply the Supabase migration before deploying the related API updates.
 
 ### Membership and payment handling
 
-1. The shop membership card lives in `#view-shop` in `public/Locatelly-prototype.html`; checkout is created by `app/api/membership/checkout/route.ts`.
-2. Set `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRICE_ID`, and `STRIPE_WEBHOOK_SECRET` in the server environment. Configure Stripe to send `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted` events to `/api/membership/webhook`.
-3. The webhook verifies Stripe's signature and calls the idempotent `process_tag_membership_event` database function. A separately protected manual activation endpoint is available at `app/api/membership/activate/route.ts`; configure its server-only `MEMBERSHIP_ADMIN_KEY` and never expose that key to the browser.
-4. The profile API reports only currently active memberships. Checkout return status is refreshed from that profile; a browser redirect alone never grants membership.
+1. Apply `supabase/migrations/20261207000000_membership_themes_checkins.sql` and `supabase/migrations/20261208120000_membership_requests_and_usernames.sql` before deploying the matching API and frontend changes. The membership card and activation modal are in `#view-shop` in `public/Locatelly-prototype.html`.
+2. **Stripe subscription checkout:** Set `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`, and `NEXT_PUBLIC_APP_URL` in the server environment. Configure Stripe to send `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted` to `https://<your-app-domain>/api/membership/webhook`. The checkout API creates a session tied to the signed-in user; the signed webhook updates membership status.
+3. **Stripe Payment Link, PayMongo, or another hosted checkout:** In the hosting provider's environment settings, set `MEMBERSHIP_CHECKOUT_URL` to the provider's HTTPS link, then redeploy. `NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_URL` is also supported, but the server-only variable is preferred. Configure the provider to return customers to your Locatelly domain where possible. A static link cannot prove which Locatelly account paid by itself, so after paying the customer submits the provider and reference code in the modal; it stays pending until an administrator verifies it. If all dynamic Stripe variables are configured, Stripe subscription checkout takes precedence over this link.
+4. **GCash/manual verification:** Give customers the merchant payment instructions through your GCash process. They select GCash in the modal and submit the payment reference. The server records submissions in `public.tag_membership_requests`; users cannot activate their own membership by submitting a reference.
+5. **Review and activate manual requests:** In the Supabase SQL editor, review pending rows with `select id, user_id, payment_method, reference_code, submitted_at from public.tag_membership_requests where status = 'pending' order by submitted_at;`. Verify each payment in the provider's merchant dashboard. From a trusted admin shell, set `MEMBERSHIP_ADMIN_KEY` as an environment variable and call the activation endpoint:
+   ```powershell
+   $body = @{ userId = "<verified-user-uuid>"; tier = "member"; durationDays = 30 } | ConvertTo-Json
+   Invoke-RestMethod -Method Post -Uri "https://<your-app-domain>/api/membership/activate" -Headers @{ "x-membership-admin-key" = $env:MEMBERSHIP_ADMIN_KEY } -ContentType "application/json" -Body $body
+   ```
+   Then mark the reviewed request in Supabase, replacing the ID with its request UUID:
+   ```sql
+   update public.tag_membership_requests
+   set status = 'approved', reviewed_at = now()
+   where id = '<request-uuid>' and status = 'pending';
+   ```
+   Use `rejected` instead of `approved` if payment is not verified. Never send the admin key to the browser or a customer.
+6. **Local testing:** Set `MEMBERSHIP_DEMO_CODE` in local `.env.local`, run the app with `npm run dev`, sign in, and enter that code under Development demo activation. It grants a 30-day demo membership only when `NODE_ENV` is not production; the code is never returned by the API.
+7. After Stripe webhook confirmation or demo activation, the profile API refreshes membership state. For manual approvals, use **Check membership status** in the modal. An active membership disables pop-up ads and enables the 25-coin daily check-in; returning to a success URL alone never activates membership.
+
+The Account section now hides sign-in controls for an authenticated session and shows the Detail Profiler. The username field is added by `20261208120000_membership_requests_and_usernames.sql`; apply that migration before deploying the updated profile API.
 
 ### Daily check-ins and coin rewards
 
@@ -56,21 +95,19 @@ Edit the six palette variables and Settings options in `public/Locatelly-prototy
 
 ### Current logo locations
 
-- **Welcome/login screen and web header:** Both currently draw a QR-code icon, not an image. Replace the `.welcome-orb` icon inside `#welcome-screen` and the QR icon inside the navigation header in `public/Locatelly-prototype.html` with an image using the new logo. The visible header wordmark is also in this file.
-- **Web favicon and Apple icon:** `app/layout.tsx` points both metadata icons to `/Locatelly.svg`.
-- **PWA install icons:** `public/manifest.webmanifest` references `public/Locatelly-192.png` (192×192), `public/Locatelly-512.png` (512×512), and `public/Locatelly.svg`. Replace the PNG files with same-size square PNGs and update the SVG if you keep it.
-- **Push notification icon and badge:** `public/Locatelly-sw.js` uses `/Locatelly.svg` for both. Update it if the new logo uses a different asset or path.
-- **Android launcher icons:** The current generated files are `android/app/src/main/res/mipmap-mdpi/ic_launcher.png`, `ic_launcher_round.png`, and `ic_launcher_foreground.png`, with the same three names under `mipmap-hdpi`, `mipmap-xhdpi`, `mipmap-xxhdpi`, and `mipmap-xxxhdpi`. The adaptive-icon XML files are `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`. Android currently points to these launcher resources from `android/app/src/main/AndroidManifest.xml`.
+- **Welcome/login screen, intro, app menu, and web header:** `public/Locatelly-prototype.html` uses `public/Locatelly-logo.png`.
+- **Web favicon and Apple icon:** `app/layout.tsx` uses `/Locatelly-logo.png`.
+- **PWA install icons:** `public/manifest.webmanifest` references `public/Locatelly-192.png` (192×192) and `public/Locatelly-512.png` (512×512). `public/Locatelly-sw.js` uses the 192px icon for push notifications.
+- **Android launcher icons:** `scripts/generate-android-assets.cjs` creates the density-specific launcher and adaptive-icon images from `public/Locatelly-logo.png`, along with the native splash drawables. Run it with `npm run mobile:assets:android`; Android points to the generated launcher resources from `android/app/src/main/AndroidManifest.xml`.
 - **Windows Electron icon:** `electron-builder.config.cjs` does not currently set a Windows icon, and there is no project Electron icon asset. Create `electron/Locatelly.ico` and set `win.icon` to that path in `electron-builder.config.cjs`. Use a multi-size `.ico` that includes a 256×256 image. The current `files: ["electron/**/*", "package.json"]` packaging rule includes that asset.
 
 ### Replace and rebuild
 
-1. Prepare a clean, square, transparent PNG master at 1024×1024 pixels. Keep the mark centered with padding so it is not clipped by circular Android masks. Export `public/Locatelly-192.png` at exactly 192×192 and `public/Locatelly-512.png` at exactly 512×512; update `public/Locatelly.svg` and the browser UI references if appropriate.
-2. For Android, either replace every listed `mipmap-*` launcher image carefully, or use the Capacitor asset generator. For the generator, add a 1024×1024 `resources/icon.png`, then run `npx @capacitor/assets generate --android`; inspect the generated launcher files before building. This generator package is not currently listed in `package.json`.
-3. After changing the web assets, run `npm run build` and deploy the updated website. `capacitor.config.ts` sets `webDir` to `public`; when `LOCATELLY_URL` is configured, the Android wrapper loads the deployed HTTPS website, so publishing the site is required for its web UI/logo changes to appear.
-4. To refresh the Android project and build a debug APK, set `LOCATELLY_URL` to the deployed HTTPS site, then run `npx cap sync android`. From the repository root, run `Set-Location android` and then `.\gradlew.bat assembleDebug`. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
-5. The repository also has a shortcut script that syncs and builds the debug APK: set `$env:LOCATELLY_URL="https://your-deployed-site.example"` in PowerShell, then run `npm run mobile:android:apk`. This script already runs `cap sync android` and `gradlew.bat assembleDebug`.
-6. To rebuild the Windows installer with the new `.ico`, set `LOCATELLY_URL` to the deployed HTTPS site and run `npm run desktop:build:win`. This uses `electron-builder.config.cjs` and writes the installer under `release/`.
+1. Replace `public/Locatelly-logo.png` with the square master, then run `npm run mobile:assets:android` to regenerate the PWA icon sizes and Android launcher/splash images.
+2. Inspect the generated assets, run `npm run build`, and deploy the updated website. `capacitor.config.ts` sets `webDir` to `public`; when `LOCATELLY_URL` is configured, the Android wrapper loads the deployed HTTPS website, so publishing the site is required for its web UI/logo changes to appear.
+3. To refresh the Android project and build a debug APK, set `LOCATELLY_URL` to the deployed HTTPS site, then run `npx cap sync android`. From the repository root, run `Set-Location android` and then `.\gradlew.bat assembleDebug`. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+4. The repository also has a shortcut script that syncs and builds the debug APK: set `$env:LOCATELLY_URL="https://your-deployed-site.example"` in PowerShell, then run `npm run mobile:android:apk`. This script already runs `cap sync android` and `gradlew.bat assembleDebug`.
+5. To rebuild the Windows installer with the new `.ico`, set `LOCATELLY_URL` to the deployed HTTPS site and run `npm run desktop:build:win`. This uses `electron-builder.config.cjs` and writes the installer under `release/`.
 
 ## 4. Quick verification checklist
 
@@ -79,5 +116,7 @@ Edit the six palette variables and Settings options in `public/Locatelly-prototy
 - [ ] A signed-in member can claim 25 coins after each 24-hour interval; the database rejects early claims and updates streaks.
 - [ ] `#00008B` is the default background; Blue, Green, Red, Yellow, Purple, and Teal palettes switch and persist independently of light/dark appearance settings.
 - [ ] Updating `config/ads.ts` changes popup content, enablement, frequency, and cooldown.
-- [ ] The new logo appears on the welcome screen, web header, browser/PWA icon, and installed home-screen icon.
-- [ ] The new logo appears in the rebuilt Android debug APK launcher icon and in the rebuilt Windows installer/app icon.
+- [ ] The new logo appears on the intro and welcome screens, web header, browser/PWA icon, push notifications, and installed home-screen icon.
+- [ ] The new logo appears in the rebuilt Android debug APK launcher icon and native splash screen.
+
+

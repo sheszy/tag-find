@@ -14,6 +14,14 @@ type ProfileRow = {
   unlocked_items: string[];
   customizations: Record<string, string>;
   theme_palette: string;
+  background_color: string;
+  accent_color: string;
+  username: string | null;
+  full_name: string | null;
+  birthday: string | null;
+  phone: string | null;
+  profile_notes: string | null;
+  avatar_data_url: string | null;
   is_member: boolean;
   membership_tier: string | null;
   membership_expires_at: string | null;
@@ -34,7 +42,7 @@ function errorResponse(error: unknown) {
 async function loadProfile(userId: string): Promise<ProfileRow> {
   const query = new URLSearchParams({
     user_id: `eq.${userId}`,
-    select: "user_id,coins,unlocked_items,customizations,theme_palette,is_member,membership_tier,membership_expires_at,last_checkin_date,last_checkin_at,checkin_streak",
+    select: "user_id,coins,unlocked_items,customizations,theme_palette,background_color,accent_color,username,full_name,birthday,phone,profile_notes,avatar_data_url,is_member,membership_tier,membership_expires_at,last_checkin_date,last_checkin_at,checkin_streak",
     limit: "1",
   });
   const rows = await supabaseRest<ProfileRow[]>(`tag_profiles?${query}`);
@@ -74,15 +82,92 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  let body: { action?: unknown; cosmeticId?: unknown; palette?: unknown };
+  let body: Record<string, unknown>;
   try {
     const parsed: unknown = await request.json();
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
     }
-    body = parsed as typeof body;
+    body = parsed as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  if (body.action === "profile") {
+    const updates: Record<string, string | null> = {};
+    const textFields = [
+      { key: "username", maxLength: 32, label: "Username" },
+      { key: "full_name", maxLength: 100, label: "Full name" },
+      { key: "phone", maxLength: 40, label: "Phone" },
+      { key: "profile_notes", maxLength: 500, label: "Notes" },
+    ];
+    for (const field of textFields) {
+      if (!(field.key in body)) continue;
+      const value = body[field.key];
+      if (typeof value !== "string" || value.length > field.maxLength) {
+        return NextResponse.json({ error: `${field.label} must be ${field.maxLength} characters or fewer.` }, { status: 400 });
+      }
+      const trimmed = value.trim();
+      if (field.key === "username" && trimmed && !/^[A-Za-z0-9._-]{3,32}$/.test(trimmed)) {
+        return NextResponse.json({
+          error: "Username must be 3–32 characters and use only letters, numbers, dots, underscores, or hyphens.",
+        }, { status: 400 });
+      }
+      updates[field.key] = trimmed || null;
+    }
+
+    if ("birthday" in body) {
+      const birthday = body.birthday;
+      if (birthday !== null && (typeof birthday !== "string"
+        || !/^\d{4}-\d{2}-\d{2}$/.test(birthday)
+        || !Number.isFinite(Date.parse(`${birthday}T00:00:00Z`))
+        || new Date(`${birthday}T00:00:00Z`).toISOString().slice(0, 10) !== birthday)) {
+        return NextResponse.json({ error: "Enter a valid birthday." }, { status: 400 });
+      }
+      updates.birthday = typeof birthday === "string" ? birthday : null;
+    }
+
+    if ("avatar_data_url" in body) {
+      const avatar = body.avatar_data_url;
+      if (avatar !== null && (typeof avatar !== "string"
+        || avatar.length > 550_000
+        || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(avatar))) {
+        return NextResponse.json({ error: "Choose a valid profile image smaller than 400 KB." }, { status: 400 });
+      }
+      updates.avatar_data_url = typeof avatar === "string" ? avatar : null;
+    }
+
+    for (const field of ["background_color", "accent_color"] as const) {
+      if (!(field in body)) continue;
+      const color = body[field];
+      if (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color)) {
+        return NextResponse.json({ error: "Colors must use six-digit hex format, such as #00008B." }, { status: 400 });
+      }
+      updates[field] = color.toLowerCase();
+    }
+
+    if (!Object.keys(updates).length) {
+      return NextResponse.json({ error: "No profile details were provided." }, { status: 400 });
+    }
+
+    try {
+      const user = await requireSupabaseUser(request);
+      const query = new URLSearchParams({
+        user_id: `eq.${user.id}`,
+        select: "background_color,accent_color,username,full_name,birthday,phone,profile_notes,avatar_data_url",
+      });
+      const rows = await supabaseRest<Array<Pick<ProfileRow,
+        "background_color" | "accent_color" | "username" | "full_name" | "birthday" | "phone" | "profile_notes" | "avatar_data_url"
+      >>>(`tag_profiles?${query}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ ...updates, updated_at: new Date().toISOString() }),
+      });
+      if (!rows[0]) throw new Error("Your Locatelly profile could not be updated.");
+      return NextResponse.json({ profile: rows[0] });
+    } catch (error) {
+      return errorResponse(error);
+    }
   }
 
   if (body.action === "theme_palette") {

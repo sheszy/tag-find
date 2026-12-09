@@ -2,6 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { App } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
+import { Capacitor } from "@capacitor/core";
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -18,8 +23,17 @@ export function PrototypeFrame({ src }: { src: string }) {
     const frame = frameRef.current;
     if (!frame) return;
 
+    const syncThemeBackground = () => {
+      const color = localStorage.getItem("locatelly_custom_background");
+      document.documentElement.style.setProperty(
+        "--app-background",
+        color && /^#[0-9a-f]{6}$/i.test(color) ? color : "#00008B",
+      );
+    };
+
     const handleLoad = () => {
       setLoading(false);
+      syncThemeBackground();
       frame.contentWindow?.postMessage(
         {
           type: "locatelly-install-state",
@@ -31,11 +45,22 @@ export function PrototypeFrame({ src }: { src: string }) {
         },
         window.location.origin,
       );
+      frame.contentWindow?.postMessage(
+        {
+          type: "locatelly-native-state",
+          isNative: Capacitor.isNativePlatform(),
+        },
+        window.location.origin,
+      );
     };
 
     frame.addEventListener("load", handleLoad);
+    window.addEventListener("storage", syncThemeBackground);
     if (frame.contentDocument?.readyState === "complete") handleLoad();
-    return () => frame.removeEventListener("load", handleLoad);
+    return () => {
+      frame.removeEventListener("load", handleLoad);
+      window.removeEventListener("storage", syncThemeBackground);
+    };
   }, [src]);
 
   useEffect(() => {
@@ -57,11 +82,152 @@ export function PrototypeFrame({ src }: { src: string }) {
       postState("installed");
     };
 
+    const handledOAuthCallbacks = new Set<string>();
+    const handleOAuthCallback = async (url: string) => {
+      if (!Capacitor.isNativePlatform()) return;
+
+      let callbackUrl: URL;
+      try {
+        callbackUrl = new URL(url);
+      } catch {
+        return;
+      }
+      if (
+        callbackUrl.protocol !== "com.locatelly.app:"
+        || callbackUrl.hostname !== "login-callback"
+        || handledOAuthCallbacks.has(url)
+      ) {
+        return;
+      }
+
+      handledOAuthCallbacks.add(url);
+      try {
+        await Browser.close();
+      } catch (error) {
+        console.error("Could not close the Google sign-in browser:", error);
+      }
+      frameRef.current?.contentWindow?.postMessage(
+        { type: "locatelly-oauth-callback", url },
+        window.location.origin,
+      );
+    };
+
+    const appUrlListener = Capacitor.isNativePlatform()
+      ? App.addListener("appUrlOpen", ({ url }) => {
+          void handleOAuthCallback(url);
+        })
+      : null;
+
+    if (appUrlListener) {
+      void appUrlListener
+        .then(async () => {
+          const launchUrl = await App.getLaunchUrl();
+          if (launchUrl?.url) await handleOAuthCallback(launchUrl.url);
+        })
+        .catch((error) => {
+          console.error("Could not register the Locatelly sign-in callback:", error);
+        });
+    }
+
     const handleMessage = async (event: MessageEvent) => {
       if (
         event.origin !== window.location.origin
         || event.source !== frameRef.current?.contentWindow
       ) {
+        return;
+      }
+
+      if (event.data?.type === "locatelly-native-share-images") {
+        const postShareStatus = (status: { message?: string; error?: string }) => {
+          frameRef.current?.contentWindow?.postMessage(
+            { type: "locatelly-native-share-status", ...status },
+            window.location.origin,
+          );
+        };
+        if (!Capacitor.isNativePlatform()) {
+          postShareStatus({ error: "Native image sharing is only available in the Locatelly app." });
+          return;
+        }
+        const images = event.data.images;
+        if (!Array.isArray(images) || images.length < 1 || images.length > 12) {
+          postShareStatus({ error: "The image export contains an invalid number of pages." });
+          return;
+        }
+
+        try {
+          let totalBase64Length = 0;
+          const fileUris: string[] = [];
+          for (let index = 0; index < images.length; index += 1) {
+            const image: unknown = images[index];
+            if (!image || typeof image !== "object") throw new Error("The image export is invalid.");
+            const dataUrl = "dataUrl" in image && typeof image.dataUrl === "string" ? image.dataUrl : "";
+            const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+            if (!match || match[1].length > 12_000_000) {
+              throw new Error("The PNG image is invalid or too large to share.");
+            }
+            totalBase64Length += match[1].length;
+            if (totalBase64Length > 24_000_000) {
+              throw new Error("The sticker export is too large to share at once.");
+            }
+            const fileName = "fileName" in image && typeof image.fileName === "string"
+              ? image.fileName.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 100)
+              : `locatelly-export-${index + 1}.png`;
+            const file = await Filesystem.writeFile({
+              path: `${Date.now()}-${index + 1}-${fileName.endsWith(".png") ? fileName : `${fileName}.png`}`,
+              data: match[1],
+              directory: Directory.Cache,
+            });
+            fileUris.push(file.uri);
+          }
+          await Share.share({
+            title: typeof event.data.title === "string" ? event.data.title.slice(0, 100) : "Locatelly print export",
+            text: "Choose Print, Save, or another app to use this Locatelly PNG.",
+            files: fileUris,
+            dialogTitle: "Print or share Locatelly PNG",
+          });
+          postShareStatus({ message: "Choose Print, Save, or another app from the Android share sheet." });
+        } catch (error) {
+          postShareStatus({
+            error: error instanceof Error ? error.message : "Could not open Android sharing for this image.",
+          });
+        }
+        return;
+      }
+
+      if (
+        event.data?.type === "locatelly-oauth-open"
+        || event.data?.type === "locatelly-external-open"
+      ) {
+        if (!Capacitor.isNativePlatform() || typeof event.data.url !== "string") return;
+        const isOAuth = event.data.type === "locatelly-oauth-open";
+        try {
+          const externalUrl = new URL(event.data.url);
+          if (
+            externalUrl.protocol !== "https:"
+            || (isOAuth && externalUrl.pathname !== "/auth/v1/authorize")
+          ) {
+            throw new Error(isOAuth ? "The Google sign-in URL is invalid." : "The checkout URL is invalid.");
+          }
+          await Browser.open({ url: externalUrl.toString() });
+        } catch (error) {
+          frameRef.current?.contentWindow?.postMessage(
+            {
+              type: isOAuth ? "locatelly-oauth-status" : "locatelly-external-status",
+              error: error instanceof Error
+                ? error.message
+                : isOAuth ? "Could not open Google sign-in." : "Could not open the checkout.",
+            },
+            window.location.origin,
+          );
+        }
+        return;
+      }
+
+      if (event.data?.type === "locatelly-theme-background") {
+        const color = event.data.color;
+        if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)) {
+          document.documentElement.style.setProperty("--app-background", color);
+        }
         return;
       }
 
@@ -100,6 +266,13 @@ export function PrototypeFrame({ src }: { src: string }) {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleInstalled);
       window.removeEventListener("message", handleMessage);
+      if (appUrlListener) {
+        void appUrlListener
+          .then((listener) => listener.remove())
+          .catch((error) => {
+            console.error("Could not remove the Locatelly sign-in callback listener:", error);
+          });
+      }
     };
   }, [router]);
 

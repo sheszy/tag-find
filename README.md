@@ -9,7 +9,7 @@ Locatelly is a mobile-first lost-and-found app for item owners and finders. The 
 3. Run `npm run dev`.
 4. Open `http://localhost:3000`.
 
-The welcome screen offers guest mode and Supabase email/password or Google sign-in. Google sign-in requires the provider setup below. Items, photos, and guest settings are stored in this browser. Supabase is optional and enables cross-phone finder reports, verified-return coins, and account-synced cosmetics.
+The welcome screen offers guest mode and Supabase email/password or Google sign-in. Google sign-in requires the provider setup below. Items, photos, and guest settings are stored in this browser. Supabase is optional and enables cloud-backed cross-phone finder reports, verified-return coins, and account-synced cosmetics. A local-only QR includes a small recovery snapshot (item name, owner display name, and lost/safe status) so it can still open on another device, but it cannot submit a cloud report until the item is registered with Supabase.
 
 ## Enable cross-phone QR reports with Supabase
 
@@ -24,7 +24,7 @@ The welcome screen offers guest mode and Supabase email/password or Google sign-
    SUPABASE_SERVICE_ROLE_KEY=your-service-role-secret
    ```
 
-5. Enable Supabase Auth email/password sign-up. Restart the Next.js server. Register a new item to create a cloud-backed QR tag; items already in local storage need to be registered again to receive one.
+5. Enable Supabase Auth email/password sign-up. Restart the Next.js server. Register a new item and verify it reports **Cross-phone reports enabled** before printing for cloud reports. The SQL migration creates `public.tag_items` (the item API does not use a table named `items`) and enables RLS with direct access revoked from `anon` and `authenticated`; API routes use the server-only service-role key. Existing local-only tags must be registered again to receive cloud report support.
 
 Both Supabase keys are read only by Next.js API routes; never expose or commit the service-role key. Public QR pages expose the item name, category, owner display name, message, and reward; owner contact details are returned only while the item is marked lost. Finder reports remain anonymous unless the finder is signed in, in which case an authenticated claim session enables chat and return rewards without exposing the finder's email to the owner. GPS coordinates are optional and are sent to Supabase only when a finder explicitly attaches a location. Item photos remain on the owner device and are not uploaded.
 
@@ -34,8 +34,8 @@ Both Supabase keys are read only by Next.js API routes; never expose or commit t
 2. Add the Locatelly HTTPS origin (and `http://localhost:3000` only for local testing) to the Google client's **Authorized JavaScript origins**.
 3. Add the Supabase OAuth callback URL shown in **Supabase → Authentication → Providers → Google** to the Google client's **Authorized redirect URIs**. It normally has the form `https://<project-ref>.supabase.co/auth/v1/callback`.
 4. Enable the Google provider in Supabase and enter the Google client ID and client secret there. Do not put the Google client secret in the app or Vercel.
-5. In **Supabase → Authentication → URL Configuration**, set the Site URL to the deployed Locatelly HTTPS origin and add the callback route `https://<your-app-domain>/auth/callback` to the allowed redirect URLs. For local testing, also allow `http://localhost:3000/auth/callback`.
-6. Use **Continue with Google** on the welcome sign-in screen or in Settings. OAuth uses PKCE and returns to the app's callback route before saving the account session on that device.
+5. In **Supabase → Authentication → URL Configuration**, set the Site URL to the deployed Locatelly HTTPS origin and add `https://<your-app-domain>/auth/callback` to the allowed redirect URLs. For local testing, also allow `http://localhost:3000/auth/callback`. For Android Google sign-in, also add `com.locatelly.app://login-callback`.
+6. Use **Continue with Google** on the welcome sign-in screen or in Settings. OAuth uses PKCE and returns to the web callback or the native Android deep link before saving the account session on that device.
 
 Set `NEXT_PUBLIC_APP_URL` to the canonical app origin (`http://localhost:3000` locally, or the exact HTTPS Vercel origin for a deployment). It is a public URL, not a secret, and is used to validate the OAuth callback origin.
 
@@ -55,7 +55,8 @@ The owner dashboard polls for new reports while open (about every 30 seconds). P
 
 ## Restored and updated prototype features
 
-- Item registration, QR tags, printable sticker sheets and lost flyers, scanner simulation, and an app-less finder preview.
+- Item registration, QR tags, printable sticker sheets and lost flyers, live camera/photo QR scanning, and an app-less finder preview.
+- QR badges and sticker sheets render as 300-DPI PNGs with cut guides. Web browsers can print or download the PNGs; Android opens the native share sheet for available print/save destinations.
 - Finder reports with optional GPS/photo, private claim-scoped chat for signed-in finders, account-backed verified return rewards, and a local guest-chat demonstration.
 - Manual retrace stops, scan checkpoints, nearby-location helpers, and a camera-direction preview when supported by the device.
 - A calm owner focus banner when an item is lost, a five-step recovery tracker, and reduced-motion-aware return celebrations.
@@ -80,3 +81,4 @@ Do not expose secrets through `NEXT_PUBLIC_*` variables or commit `.env.local`.
 
 - apply background: #00008B, with different themes, to sooth audience.
 
+- allow for the app logo to be transfered directly to the page assets, covert the default logo to the given logo at Locatelly-icon.png, for the use app sign in in google form, allow the user to  

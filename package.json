@@ -11,6 +11,7 @@
     "desktop:build:mac": "node scripts/require-app-url.cjs desktop && electron-builder --config electron-builder.config.cjs --mac dmg",
     "mobile:add:android": "cap add android",
     "mobile:add:ios": "cap add ios",
+    "mobile:assets:android": "node scripts/generate-android-assets.cjs",
     "mobile:sync": "node scripts/require-app-url.cjs mobile && cap sync",
     "mobile:android:apk": "node scripts/require-app-url.cjs mobile && cap sync android && cd android && gradlew.bat assembleDebug",
     "mobile:open:android": "cap open android",
@@ -18,9 +19,13 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
     "@capacitor/core": "^8.6.0",
+    "@capacitor/filesystem": "^8.1.6",
     "@capacitor/geolocation": "8.2.3",
     "@capacitor/ios": "^8.6.0",
+    "@capacitor/share": "^8.0.3",
     "next": "15.5.29",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -32,8 +37,10 @@
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@types/web-push": "^3.6.4",
+    "dotenv": "^16.6.1",
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",
+    "sharp": "^0.35.5",
     "typescript": "^5.8.2"
   },
   "main": "electron/main.cjs"

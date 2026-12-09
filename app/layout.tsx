@@ -7,8 +7,8 @@ export const metadata: Metadata = {
   applicationName: "Locatelly",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/Locatelly.svg",
-    apple: "/Locatelly.svg",
+    icon: "/Locatelly-logo.png",
+    apple: "/Locatelly-logo.png",
   },
   appleWebApp: {
     capable: true,

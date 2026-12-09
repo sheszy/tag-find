@@ -12,7 +12,7 @@ export default async function Home({
   const prototypeUrl = `/Locatelly-prototype.html${params.size ? `?${params}` : ""}`;
 
   return (
-    <main className="app-shell">
+    <main className="app-shell min-h-dvh w-full">
       <PrototypeFrame src={prototypeUrl} />
     </main>
   );

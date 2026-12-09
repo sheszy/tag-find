@@ -56,12 +56,13 @@ export async function POST(request: Request) {
       const appOrigin = process.env.NEXT_PUBLIC_APP_URL
         ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin
         : new URL(request.url).origin;
-      if (
-        callbackUrl.origin !== appOrigin ||
-        callbackUrl.pathname !== "/auth/callback" ||
-        callbackUrl.search ||
-        callbackUrl.hash
-      ) {
+      const isNativeCallback = callbackUrl.toString() === "com.locatelly.app://login-callback";
+      const isWebCallback =
+        callbackUrl.origin === appOrigin &&
+        callbackUrl.pathname === "/auth/callback" &&
+        callbackUrl.search === "" &&
+        callbackUrl.hash === "";
+      if (!isNativeCallback && !isWebCallback) {
         return NextResponse.json({ error: "Invalid OAuth callback URL." }, { status: 400 });
       }
 

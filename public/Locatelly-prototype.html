@@ -1,17 +1,27 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="en" class="min-h-full">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Locatelly - Lost &amp; Found</title>
+    <link rel="icon" type="image/png" href="/Locatelly-logo.png">
+    <link rel="apple-touch-icon" href="/Locatelly-logo.png">
     <script>
         (() => {
-            const allowed = ['blue', 'green', 'red', 'yellow', 'purple', 'teal', 'black', 'white'];
+            const colors = [
+                ['--pixel-paper', 'locatelly_custom_background', '#00008B'],
+                ['--pixel-accent', 'locatelly_custom_accent', '#60A5FA'],
+                ['--pixel-green', 'locatelly_custom_accent', '#60A5FA']
+            ];
             try {
-                const palette = localStorage.getItem('locatelly_theme_palette');
-                document.documentElement.dataset.themePalette = allowed.includes(palette) ? palette : 'blue';
+                for (const [property, key, fallback] of colors) {
+                    const saved = localStorage.getItem(key);
+                    document.documentElement.style.setProperty(property, /^#[0-9a-f]{6}$/i.test(saved || '') ? saved : fallback);
+                }
             } catch {
-                document.documentElement.dataset.themePalette = 'blue';
+                document.documentElement.style.setProperty('--pixel-paper', '#00008B');
+                document.documentElement.style.setProperty('--pixel-accent', '#60A5FA');
+                document.documentElement.style.setProperty('--pixel-green', '#60A5FA');
             }
         })();
     </script>
@@ -46,6 +56,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
     <!-- QRCode.js Library -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
     <style>
         html { scroll-behavior: smooth; }
         body { font-family: 'Inter', sans-serif; }
@@ -88,7 +99,7 @@
             padding: .55rem .85rem;
             border: 3px solid #fff;
             background: #00008b;
-            color: #fff;
+            color: var(--pixel-page-foreground, #fff);
             font: 9px 'Press Start 2P', monospace;
             box-shadow: 4px 4px 0 #10234f;
             pointer-events: none;
@@ -125,23 +136,24 @@
             display: grid;
             place-items: center;
             overflow: hidden;
-            background: #00008b;
+            background: var(--pixel-paper);
             color: #fff;
             opacity: 1;
             transform: scale(1);
             transition: opacity 520ms ease, transform 520ms cubic-bezier(.2,.8,.2,1), visibility 520ms;
-            pointer-events: none;
+            pointer-events: auto;
         }
         .pixel-intro.is-finished { opacity: 0; transform: scale(1.06); visibility: hidden; }
-        .pixel-intro-scene { position: relative; width: min(100%, 34rem); height: 12rem; overflow: hidden; }
-        .pixel-intro-title {
+        .pixel-intro-scene { position: relative; width: 100%; height: 12rem; overflow: hidden; }
+        .pixel-intro-logo {
             position: absolute;
-            top: 1rem;
+            top: 50%;
             left: 50%;
-            width: max-content;
-            color: #fff;
-            font: 11px 'Press Start 2P', monospace;
-            transform: translateX(-50%);
+            width: min(10rem, 52vw);
+            aspect-ratio: 1;
+            border: 4px solid #fff;
+            box-shadow: 8px 8px 0 rgba(15, 23, 42, .65);
+            transform: translate(-50%, -50%);
         }
         .pixel-detective {
             position: absolute;
@@ -149,7 +161,18 @@
             left: -5rem;
             width: 4rem;
             height: 5rem;
-            animation: detective-walk 1.65s cubic-bezier(.35,.05,.65,1) forwards;
+            animation: detective-walk 6s linear forwards;
+        }
+        .pixel-intro-skip {
+            position: absolute;
+            right: max(1rem, env(safe-area-inset-right));
+            bottom: max(1rem, env(safe-area-inset-bottom));
+            border: 2px solid #fff;
+            background: rgba(0,0,0,.2);
+            padding: .65rem .85rem;
+            color: #fff;
+            font: 10px 'Press Start 2P', monospace;
+            pointer-events: auto;
         }
         .pixel-detective .detective-head {
             position: absolute;
@@ -203,7 +226,8 @@
         .pixel-intro-sparkle:nth-child(2) { top: 5rem; left: 68%; }
         .pixel-intro-sparkle:nth-child(3) { top: 7rem; left: 85%; animation-delay: 180ms; }
         .pixel-intro-sparkle:nth-child(4) { top: 4.3rem; left: 44%; animation-delay: 350ms; }
-        @keyframes detective-walk { 0% { transform: translateX(0) translateY(0); } 35% { transform: translateX(32vw) translateY(-.35rem); } 68% { transform: translateX(64vw) translateY(0); } 100% { transform: translateX(calc(100vw + 6rem)) translateY(-.25rem); } }
+        @keyframes detective-walk { 0% { transform: translateX(0) translateY(0); } 50% { transform: translateX(50vw) translateY(-.35rem); } 100% { transform: translateX(calc(100vw + 6rem)) translateY(-.25rem); } }
+        @keyframes intro-letter-pop { from { opacity: 0; transform: translateY(.6em) scale(.7); } to { opacity: 1; transform: translateY(0) scale(1); } }
         @keyframes detective-legs { to { transform: translateX(.2rem); } }
         @keyframes glass-bounce { to { transform: translateY(-.3rem) rotate(12deg); } }
         @keyframes sparkle-pop { to { opacity: .35; transform: scale(.65) rotate(45deg); } }
@@ -245,13 +269,16 @@
         #welcome-screen.hidden { display: none !important; }
         .welcome-orb {
             display: grid;
-            width: 4rem;
-            height: 4rem;
+            width: 5rem;
+            height: 5rem;
             place-items: center;
             border-radius: 1.3rem;
-            background: linear-gradient(135deg,#059669,#4f46e5);
-            color: white;
-            font-size: 1.6rem;
+            overflow: hidden;
+        }
+        .welcome-logo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
         }
         .focus-lost { background-color: #fffaf0; }
         .focus-lost header { border-color: #fed7aa; }
@@ -370,7 +397,7 @@
             .recovery-step { font-size: .55rem; }
         }
         html.dark-theme { color-scheme: dark; background: var(--pixel-paper); }
-        html.dark-theme body { background: var(--pixel-paper); color: #e2e8f0; }
+        html.dark-theme body { background: var(--pixel-paper); color: var(--pixel-page-foreground, #e2e8f0); }
         .dark-theme .bg-white, .dark-theme .bg-slate-50, .dark-theme .bg-slate-100 { background-color: #111c2c !important; }
         .dark-theme .text-slate-900, .dark-theme .text-slate-800, .dark-theme .text-slate-700 { color: #e2e8f0 !important; }
         .dark-theme .text-slate-600, .dark-theme .text-slate-500, .dark-theme .text-slate-400 { color: #a9b8cb !important; }
@@ -392,7 +419,7 @@
         .dark-theme .skeleton { background: linear-gradient(90deg,#263449 25%,#344256 50%,#263449 75%); background-size: 200% 100%; }
         @media (prefers-color-scheme: dark) {
             html:not(.light-theme) { color-scheme: dark; background: var(--pixel-paper); }
-            html:not(.light-theme) body { background: var(--pixel-paper); color: #e2e8f0; }
+            html:not(.light-theme) body { background: var(--pixel-paper); color: var(--pixel-page-foreground, #e2e8f0); }
             html:not(.light-theme) .bg-white, html:not(.light-theme) .bg-slate-50, html:not(.light-theme) .bg-slate-100 { background-color: #111c2c !important; }
             html:not(.light-theme) .text-slate-900, html:not(.light-theme) .text-slate-800, html:not(.light-theme) .text-slate-700 { color: #e2e8f0 !important; }
             html:not(.light-theme) .text-slate-600, html:not(.light-theme) .text-slate-500, html:not(.light-theme) .text-slate-400 { color: #a9b8cb !important; }
@@ -563,37 +590,65 @@
             }
         }
         @media print {
+            @page { size: letter portrait; margin: 0; }
             .no-print { display: none !important; }
             .print-only { display: block !important; }
             body { background: white !important; }
             body.print-mode > :not(#print-area) { display: none !important; }
-            body.print-mode #print-area { display: block !important; }
+            body.print-mode #print-area { display: block !important; width: 100%; }
             body.print-mode #print-area .no-print { display: none !important; }
             body.print-mode #print-area .print-only { display: block !important; }
+            .print-document-page {
+                display: grid !important;
+                width: 8.5in;
+                height: 11in;
+                place-items: center;
+                break-after: page;
+                page-break-after: always;
+            }
+            .print-document-page:last-child { break-after: auto; page-break-after: auto; }
+            .print-document-page img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
         }
         :root {
             --pixel-ink: #10234f;
-            --pixel-paper: #00008b;
+            --pixel-paper: #00008B;
             --pixel-panel: #fffaf0;
             --pixel-green: #4ade80;
-            --pixel-accent: #93c5fd;
+            --pixel-accent: #60A5FA;
+            --pixel-page-foreground: #FFFFFF;
+            --light-card-ink: #0F172A;
+            --light-card-muted: #334155;
             --pixel-shadow: 4px 4px 0 var(--pixel-ink);
         }
-        html[data-theme-palette="blue"] { --pixel-paper: #00008b; --pixel-accent: #93c5fd; --pixel-green: #60a5fa; }
-        html[data-theme-palette="green"] { --pixel-paper: #064e3b; --pixel-accent: #6ee7b7; --pixel-green: #34d399; }
-        html[data-theme-palette="red"] { --pixel-paper: #7f1d1d; --pixel-accent: #fca5a5; --pixel-green: #fb7185; }
-        html[data-theme-palette="yellow"] { --pixel-paper: #78350f; --pixel-accent: #fcd34d; --pixel-green: #fbbf24; }
-        html[data-theme-palette="purple"] { --pixel-paper: #3b0764; --pixel-accent: #d8b4fe; --pixel-green: #c084fc; }
-        html[data-theme-palette="teal"] { --pixel-paper: #134e4a; --pixel-accent: #5eead4; --pixel-green: #2dd4bf; }
-        html[data-theme-palette="black"] { --pixel-paper: #09090b; --pixel-panel: #18181b; --pixel-ink: #e2e8f0; --pixel-accent: #a1a1aa; --pixel-green: #d4d4d8; color-scheme: dark; }
-        html[data-theme-palette="white"] { --pixel-paper: #f8fafc; --pixel-panel: #fff; --pixel-ink: #10234f; --pixel-accent: #1d4ed8; --pixel-green: #1d4ed8; color-scheme: light; }
-        html, body { background: var(--pixel-paper); }
+        html, body {
+            width: 100%;
+            min-height: 100%;
+            min-height: 100dvh;
+            margin: 0;
+            background-color: var(--pixel-paper);
+        }
         body {
             font-family: 'Inter', sans-serif;
-            color: #fff;
+            color: var(--pixel-page-foreground, #fff);
+            min-height: 100dvh;
             background-image: linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
             background-size: 16px 16px;
         }
+        .avatar-circle {
+            display: inline-grid;
+            flex: 0 0 auto;
+            place-items: center;
+            overflow: hidden;
+            border: 2px solid var(--pixel-ink);
+            border-radius: 50% !important;
+            background: var(--pixel-accent);
+            color: var(--pixel-ink);
+            font-weight: 800;
+            line-height: 1;
+            object-fit: cover;
+        }
+        .avatar-large { width: 5rem; height: 5rem; font-size: 1.3rem; }
+        .avatar-small { width: 2.5rem; height: 2.5rem; font-size: .75rem; }
         h1, h2, h3, .pixel-title { font-family: 'VT323', monospace !important; letter-spacing: .025em; }
         .pixel-label, .app-nav-tab, .app-menu-link { font-family: 'Press Start 2P', monospace; }
         .app-nav-tab, .app-menu-link { font-size: .58rem; line-height: 1.6; }
@@ -625,60 +680,22 @@
         .modal-overlay > div { border: 3px solid var(--pixel-ink) !important; border-radius: 0 !important; box-shadow: 8px 8px 0 rgba(30,41,59,.75) !important; }
         #coin-hud { display: inline-flex; align-items: center; gap: .45rem; border: 2px solid var(--pixel-ink); background: #fde047; padding: .4rem .55rem; color: var(--pixel-ink); box-shadow: 3px 3px 0 var(--pixel-ink); font: 10px 'Press Start 2P', monospace; }
         #view-shop .shop-item { border: 2px solid var(--pixel-ink); background: var(--pixel-panel); box-shadow: var(--pixel-shadow); padding: 1rem; }
+        #view-shop .shop-item h1,
+        #view-shop .shop-item h2,
+        #view-shop .shop-item h3,
+        #view-shop .shop-item h4,
+        #view-shop .shop-item .text-slate-900,
+        #view-shop .shop-item .text-slate-800,
+        #view-shop .shop-item .text-slate-700 { color: var(--light-card-ink) !important; }
+        #view-shop .shop-item p,
+        #view-shop .shop-item li,
+        #view-shop .shop-item small,
+        #view-shop .shop-item .text-slate-600,
+        #view-shop .shop-item .text-slate-500,
+        #view-shop .shop-item .text-slate-400 { color: var(--light-card-muted) !important; }
+        #view-shop .shop-item button { color: #FFFFFF !important; }
         .skin-neon { --pixel-green: #22d3ee; }
         .skin-sunset { --pixel-green: #fb923c; }
-        html[data-theme-palette="black"] body { color: #fff !important; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px); }
-        html[data-theme-palette="black"] .bg-white,
-        html[data-theme-palette="black"] .bg-slate-50,
-        html[data-theme-palette="black"] .bg-slate-100,
-        html[data-theme-palette="black"] .welcome-card,
-        html[data-theme-palette="black"] .app-menu-panel,
-        html[data-theme-palette="black"] .settings-toggle { background-color: #18181b !important; color: #f8fafc !important; }
-        html[data-theme-palette="black"] .text-slate-900,
-        html[data-theme-palette="black"] .text-slate-800,
-        html[data-theme-palette="black"] .text-slate-700,
-        html[data-theme-palette="black"] .text-slate-600 { color: #f8fafc !important; }
-        html[data-theme-palette="black"] .text-slate-500,
-        html[data-theme-palette="black"] .text-slate-400 { color: #cbd5e1 !important; }
-        html[data-theme-palette="black"] .border-slate-100,
-        html[data-theme-palette="black"] .border-slate-200,
-        html[data-theme-palette="black"] .border-slate-300 { border-color: #52525b !important; }
-        html[data-theme-palette="black"] header.bg-white,
-        html[data-theme-palette="black"] .app-mobile-tabbar,
-        html[data-theme-palette="black"] .finder-quick-actions { background: rgba(24,24,27,.97) !important; border-color: #52525b !important; }
-        html[data-theme-palette="black"] #welcome-screen { background: var(--pixel-paper) !important; }
-        html[data-theme-palette="black"] .app-nav-tab { color: #e4e4e7; }
-        html[data-theme-palette="black"] .app-nav-tab:hover,
-        html[data-theme-palette="black"] .app-nav-tab.is-active { background: #27272a; color: #fff; }
-        html[data-theme-palette="black"] input,
-        html[data-theme-palette="black"] textarea,
-        html[data-theme-palette="black"] select { background-color: #09090b !important; border-color: #52525b !important; color: #fff !important; color-scheme: dark; }
-        html[data-theme-palette="white"] body { color: #10234f !important; background-image: linear-gradient(rgba(16,35,79,.04) 1px, transparent 1px), linear-gradient(90deg,rgba(16,35,79,.04) 1px,transparent 1px); }
-        html[data-theme-palette="white"] .bg-white,
-        html[data-theme-palette="white"] .bg-slate-50,
-        html[data-theme-palette="white"] .welcome-card,
-        html[data-theme-palette="white"] .app-menu-panel,
-        html[data-theme-palette="white"] .settings-toggle { background-color: #fff !important; color: #10234f !important; }
-        html[data-theme-palette="white"] .bg-slate-100 { background-color: #f1f5f9 !important; }
-        html[data-theme-palette="white"] .text-slate-900,
-        html[data-theme-palette="white"] .text-slate-800,
-        html[data-theme-palette="white"] .text-slate-700,
-        html[data-theme-palette="white"] .text-slate-600 { color: #10234f !important; }
-        html[data-theme-palette="white"] .text-slate-500,
-        html[data-theme-palette="white"] .text-slate-400 { color: #334155 !important; }
-        html[data-theme-palette="white"] .border-slate-100,
-        html[data-theme-palette="white"] .border-slate-200,
-        html[data-theme-palette="white"] .border-slate-300 { border-color: #10234f !important; }
-        html[data-theme-palette="white"] header.bg-white,
-        html[data-theme-palette="white"] .app-mobile-tabbar,
-        html[data-theme-palette="white"] .finder-quick-actions { background: rgba(255,255,255,.98) !important; border-color: #10234f !important; }
-        html[data-theme-palette="white"] #welcome-screen { background: var(--pixel-paper) !important; }
-        html[data-theme-palette="white"] .app-nav-tab { color: #334155; }
-        html[data-theme-palette="white"] .app-nav-tab:hover,
-        html[data-theme-palette="white"] .app-nav-tab.is-active { background: #dbeafe; color: #10234f; }
-        html[data-theme-palette="white"] input,
-        html[data-theme-palette="white"] textarea,
-        html[data-theme-palette="white"] select { background-color: #fff !important; border-color: #10234f !important; color: #10234f !important; color-scheme: light; }
         @media (prefers-reduced-motion: reduce) {
             .pixel-intro, .pixel-detective, .detective-legs, .detective-glass, .pixel-intro-sparkle, .pull-refresh-indicator.is-refreshing .pixel-refresh-glass {
                 animation-duration: .01ms !important;
@@ -695,11 +712,11 @@
         }
     </style>
 </head>
-<body class="h-full flex flex-col">
+<body class="min-h-dvh w-full flex flex-col">
 
-    <div id="pixel-intro" class="pixel-intro" aria-hidden="true">
+    <div id="pixel-intro" class="pixel-intro" aria-hidden="false">
         <div class="pixel-intro-scene">
-            <p class="pixel-intro-title">LOCATELLY DETECTIVES</p>
+            <img class="pixel-intro-logo" src="/Locatelly-logo.png" alt="Locatelly logo">
             <span class="pixel-intro-sparkle"></span>
             <span class="pixel-intro-sparkle"></span>
             <span class="pixel-intro-sparkle"></span>
@@ -711,11 +728,12 @@
                 <span class="detective-glass"></span>
             </div>
         </div>
+        <button type="button" class="pixel-intro-skip" onclick="finishIntro()">Skip intro</button>
     </div>
 
     <section id="welcome-screen" aria-labelledby="welcome-title">
         <div class="welcome-card">
-            <div class="welcome-orb" aria-hidden="true"><i class="fa-solid fa-qrcode"></i></div>
+            <div class="welcome-orb"><img class="welcome-logo" src="/Locatelly-logo.png" alt="Locatelly logo"></div>
             <p class="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-emerald-700 pixel-label">LOCATELLY QUEST / ITEM RECOVERY</p>
             <h1 id="welcome-title" class="mt-2 text-3xl sm:text-4xl font-black tracking-tight text-slate-900">Keep the things you love close.</h1>
             <p class="mt-3 text-sm leading-relaxed text-slate-600">Tag your everyday essentials, retrace your steps, and get a little peace of mind wherever life takes you.</p>
@@ -767,9 +785,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16 items-center">
                 <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('dashboard')">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary-600 to-accent-600 flex items-center justify-center text-white text-xl shadow-md">
-                        <i class="fa-solid fa-qrcode"></i>
-                    </div>
+                    <img src="/Locatelly-logo.png" alt="Locatelly logo" class="h-10 w-10 border-2 border-slate-900 object-cover shadow-md">
                     <div>
                         <span class="font-bold text-xl tracking-tight text-slate-900">Locatelly</span>
                         <span class="app-brand-tagline text-xs block text-slate-500 font-medium -mt-1">Pixel-powered item recovery</span>
@@ -801,10 +817,16 @@
                     </button>
                     </div>
                     <div id="app-menu-panel" class="app-menu-panel hidden" role="menu">
-                        <p class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">LOCATELLY MENU</p>
+                        <div class="flex items-center gap-3 border-b border-slate-200 px-3 py-2">
+                            <img src="/Locatelly-logo.png" alt="" class="h-9 w-9 border border-slate-300 object-cover">
+                            <div>
+                                <p class="text-sm font-bold text-slate-900">Locatelly</p>
+                                <p class="text-[10px] text-slate-500">Pixel-powered item recovery</p>
+                            </div>
+                        </div>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('shop')"><i class="fa-solid fa-store w-4 text-slate-400"></i> Cosmetic Shop</button>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('settings')"><i class="fa-solid fa-sliders w-4 text-slate-400"></i> Settings</button>
-                        <button class="app-menu-link" role="menuitem" onclick="switchView('guides')"><i class="fa-solid fa-book-open w-4 text-slate-400"></i> Guides</button>
+                        <button class="app-menu-link" role="menuitem" onclick="openUserGuide()"><i class="fa-solid fa-book-open w-4 text-slate-400"></i> How to use Locatelly</button>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('about')"><i class="fa-solid fa-circle-info w-4 text-slate-400"></i> About</button>
                     </div>
                 </div>
@@ -867,7 +889,6 @@
                         <button onclick="switchView('partners')" class="text-xs text-sky-700 hover:underline font-medium"><i class="fa-solid fa-building-shield mr-1"></i>Partner Desk</button>
                         <button onclick="openModal('modal-sticker-sheet')" class="text-xs text-accent-600 hover:underline font-medium"><i class="fa-solid fa-print mr-1"></i> Print Sticker Sheet</button>
                         <span class="text-slate-300">|</span>
-                        <button onclick="resetDemoData()" class="text-xs text-slate-400 hover:text-slate-600 underline">Reload Demo Data</button>
                     </div>
                 </div>
 
@@ -952,7 +973,7 @@
             <div class="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden p-6 space-y-4 text-center">
                 <div class="flex justify-between items-center border-b pb-3">
                     <h3 class="font-bold text-slate-900 text-base"><i class="fa-solid fa-camera text-primary-600 mr-2"></i>Live QR Camera Scanner</h3>
-                    <span class="text-xs bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full">Webcam / Simulation</span>
+                    <span class="text-xs bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full">Camera / Photo</span>
                 </div>
 
                 <!-- Camera viewfinder simulation window -->
@@ -960,15 +981,22 @@
                     <video id="scanner-video" autoplay playsinline class="w-full h-full object-cover hidden"></video>
                     <div id="scanner-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 space-y-3 bg-slate-900/90">
                         <i class="fa-solid fa-qrcode text-5xl text-primary-400 animate-pulse"></i>
-                        <p class="w-full max-w-xs min-w-0 text-center text-xs text-slate-300">Point your device camera at a Locatelly sticker or select a demo tag below to simulate an instant scan.</p>
-                        <button onclick="startCameraStream()" class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-semibold shadow">
+                        <p class="w-full max-w-xs min-w-0 text-center text-xs text-slate-300">Point your device camera at a Locatelly QR tag or scan an existing photo.</p>
+                        <button id="scanner-start-camera" type="button" onclick="startCameraStream()" class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-semibold shadow">
                             <i class="fa-solid fa-video mr-1"></i> Start Camera Stream
                         </button>
                     </div>
-                    <!-- Target Laser Box Overlay -->
-                    <div class="absolute inset-12 border-2 border-dashed border-primary-400/70 rounded-lg pointer-events-none">
-                        <span class="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] bg-slate-900 text-primary-300 px-2 py-0.5 rounded uppercase tracking-wider">Align QR Code Here</span>
+                    <div id="scanner-reticle" class="hidden absolute inset-12 z-10 rounded-lg border-2 border-dashed border-emerald-300/90 pointer-events-none" aria-hidden="true">
+                        <span class="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-emerald-300/50 bg-slate-950 px-3 py-1 text-[10px] font-bold text-emerald-100 shadow-lg uppercase tracking-wider">Align QR Code Here</span>
                     </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <input id="scanner-photo" type="file" accept="image/*" class="hidden" onchange="handleQrPhotoSelection(event)">
+                    <button type="button" onclick="document.getElementById('scanner-photo').click()" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-sm">
+                        <i class="fa-solid fa-image mr-1"></i> Scan QR from Photo
+                    </button>
+                    <p id="scanner-status" class="w-full text-center text-xs text-slate-500" aria-live="polite"></p>
                 </div>
 
                 <div class="space-y-2">
@@ -984,7 +1012,7 @@
         <div id="view-finder" class="hidden max-w-xl mx-auto space-y-6">
             <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800 flex items-start gap-3 no-print">
                 <i class="fa-solid fa-circle-info text-amber-600 text-lg mt-0.5"></i>
-                <div>
+                <div id="finder-mode-notice">
                     <strong class="font-semibold">Public Finder View (App-less):</strong> This is what a finder sees on their mobile browser when scanning your QR tag. Try submitting a message or attaching your GPS location.
                 </div>
             </div>
@@ -1010,8 +1038,8 @@
                     <div id="finder-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2 bg-white/20 backdrop-blur-md">
                         <i class="fa-solid fa-shield-halved"></i> SAFE ITEM
                     </div>
-                    <h2 id="finder-item-name" class="text-2xl font-bold">MacBook Pro 16"</h2>
-                    <p id="finder-owner-name" class="text-xs opacity-90 mt-1">Property of Alex Johnson</p>
+                    <h2 id="finder-item-name" class="text-2xl font-bold">Scanned item</h2>
+                    <p id="finder-owner-name" class="text-xs opacity-90 mt-1">Item owner</p>
                 </div>
 
                 <div class="p-6 space-y-6">
@@ -1114,7 +1142,10 @@
 
             <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
                 <h2 class="font-bold text-slate-900">Locatelly account</h2>
-                <p id="account-settings-status" class="mt-1 text-xs text-slate-500" aria-live="polite">Guest mode: sign in to sync coins and cosmetics.</p>
+                <div id="account-settings-status" class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500" aria-live="polite">
+                    <span id="account-signed-badge" class="hidden border border-emerald-700 bg-emerald-100 px-2 py-1 font-bold text-emerald-900">Signed In</span>
+                    <span id="account-settings-status-text">Guest mode: sign in to sync coins and cosmetics.</span>
+                </div>
                 <form id="account-settings-form" onsubmit="handleAccountAuth(event)" class="mt-4 grid gap-3 sm:grid-cols-2">
                     <label class="text-xs font-semibold text-slate-600">Email
                         <input id="settings-account-email" type="email" required autocomplete="email" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="you@example.com">
@@ -1125,13 +1156,45 @@
                     <div class="flex flex-wrap gap-2 sm:col-span-2">
                         <button type="submit" name="auth-action" value="signin" class="bg-slate-900 px-4 py-2 text-xs font-bold text-white">Sign in</button>
                         <button type="submit" name="auth-action" value="signup" class="bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Create account</button>
-                        <button id="account-signout-button" type="button" onclick="signOutAccount()" class="hidden border border-slate-400 px-4 py-2 text-xs font-bold text-slate-700">Sign out</button>
                     </div>
                     <button type="button" onclick="signInWithGoogle('account-settings-feedback')" class="border-2 border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 sm:col-span-2">
                         <i class="fa-brands fa-google mr-2"></i>Continue with Google
                     </button>
                 </form>
                 <p id="account-settings-feedback" class="mt-2 text-xs text-slate-500" aria-live="polite"></p>
+                <section id="personal-details-panel" class="hidden mt-5 border-t border-slate-200 pt-5" aria-labelledby="personal-details-heading">
+                    <h3 id="personal-details-heading" class="font-bold text-slate-900">Detail Profiler</h3>
+                    <div class="mt-3 flex items-center gap-4">
+                        <div id="profile-avatar-preview" aria-label="Profile picture preview"></div>
+                        <div class="space-y-2">
+                            <p class="text-xs font-semibold text-slate-700">Profile picture</p>
+                            <input id="profile-avatar-file" type="file" accept="image/*" class="sr-only" onchange="handleProfileAvatarUpload(this)">
+                            <button type="button" onclick="document.getElementById('profile-avatar-file').click()" class="border-2 border-slate-800 bg-white px-3 py-2 text-xs font-bold text-slate-800">Upload picture</button>
+                            <button id="remove-profile-avatar" type="button" onclick="removeProfileAvatar()" class="hidden border-2 border-slate-400 px-3 py-2 text-xs font-bold text-slate-700">Remove picture</button>
+                        </div>
+                    </div>
+                    <form id="personal-details-form" onsubmit="savePersonalDetails(event)" class="mt-4 grid gap-3 sm:grid-cols-2">
+                        <label class="text-xs font-semibold text-slate-600">Username
+                            <input id="profile-username" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9._-]{3,32}" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="3–32 letters, numbers, dots, _ or -">
+                        </label>
+                        <label class="text-xs font-semibold text-slate-600">Full name
+                            <input id="profile-full-name" maxlength="100" autocomplete="name" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Your name">
+                        </label>
+                        <label class="text-xs font-semibold text-slate-600">Birthday
+                            <input id="profile-birthday" type="date" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm">
+                        </label>
+                        <label class="text-xs font-semibold text-slate-600">Phone (optional)
+                            <input id="profile-phone" type="tel" maxlength="40" autocomplete="tel" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Phone number">
+                        </label>
+                        <label class="text-xs font-semibold text-slate-600 sm:col-span-2">Bio / recovery note (optional)
+                            <textarea id="profile-notes" maxlength="500" rows="3" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Anything else you'd like saved to your profile"></textarea>
+                        </label>
+                        <div class="flex flex-wrap gap-2 sm:col-span-2">
+                            <button type="submit" class="bg-slate-900 px-4 py-2 text-xs font-bold text-white">Save Profile</button>
+                            <button id="account-signout-button" type="button" onclick="signOutAccount()" class="hidden border border-slate-400 px-4 py-2 text-xs font-bold text-slate-700">Sign out</button>
+                        </div>
+                    </form>
+                </section>
             </div>
 
             <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
@@ -1146,19 +1209,19 @@
                             <option value="dark">Dark</option>
                         </select>
                     </label>
-                    <label class="settings-toggle">
-                        <span><span class="block text-sm font-semibold text-slate-800">Color palette</span><span class="mt-1 block text-xs text-slate-500">Choose a soothing palette. This is free and syncs to your account.</span></span>
-                        <select id="setting-palette" onchange="updateThemePalette(this.value)" aria-label="Color palette" class="max-w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
-                            <option value="blue">Blue — Deep Navy</option>
-                            <option value="green">Green — Forest Emerald</option>
-                            <option value="red">Red — Crimson Velvet</option>
-                            <option value="yellow">Yellow — Warm Ochre</option>
-                            <option value="purple">Purple — Midnight Violet</option>
-                            <option value="teal">Teal — Deep Ocean</option>
-                            <option value="black">Black — Pitch Obsidian</option>
-                            <option value="white">White — Clean Daylight</option>
-                        </select>
-                    </label>
+                    <div class="settings-toggle">
+                        <span><span class="block text-sm font-semibold text-slate-800">Custom colors</span><span class="mt-1 block text-xs text-slate-500">Choose your background and accent color. Defaults to Deep Navy.</span></span>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700">Background
+                                <input id="setting-background-color" type="color" value="#00008B" aria-label="Background color" oninput="previewCustomColors()" onchange="saveCustomColors()" class="h-10 w-12 border-2 border-slate-800 p-1">
+                                <input id="setting-background-hex" type="text" value="#00008B" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="Background color hex" onchange="saveCustomColors()" class="w-24 border border-slate-300 px-2 py-2 font-mono text-xs">
+                            </label>
+                            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700">Accent
+                                <input id="setting-accent-color" type="color" value="#60A5FA" aria-label="Accent color" oninput="previewCustomColors()" onchange="saveCustomColors()" class="h-10 w-12 border-2 border-slate-800 p-1">
+                                <input id="setting-accent-hex" type="text" value="#60A5FA" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="Accent color hex" onchange="saveCustomColors()" class="w-24 border border-slate-300 px-2 py-2 font-mono text-xs">
+                            </label>
+                        </div>
+                    </div>
                     <label class="settings-toggle">
                         <span><span class="block text-sm font-semibold text-slate-800">Compact layout</span><span class="mt-1 block text-xs text-slate-500">Reduce spacing to fit more content on screen.</span></span>
                         <input id="setting-compact" type="checkbox" onchange="updateAppSetting('compact', this.checked)" aria-label="Enable compact layout">
@@ -1211,7 +1274,7 @@
                     <li>Daily check-ins with a streak and claimable coins</li>
                     <li>25 bonus coins for each eligible daily check-in</li>
                 </ul>
-                <button id="membership-checkout-button" type="button" onclick="startMembershipCheckout()" class="mt-4 bg-indigo-700 px-4 py-3 text-xs font-bold text-white">Upgrade membership</button>
+                <button id="membership-checkout-button" type="button" onclick="openMembershipCheckout()" class="mt-4 bg-indigo-700 px-4 py-3 text-xs font-bold text-white">Upgrade membership</button>
                 <div id="daily-checkin-panel" class="mt-4 border-t-2 border-slate-200 pt-4">
                     <p class="text-sm font-bold text-slate-900">Daily member check-in</p>
                     <p id="daily-checkin-status" class="mt-1 text-xs text-slate-600" aria-live="polite">Active members can claim 25 coins every 24 hours.</p>
@@ -1327,6 +1390,130 @@
         </div>
     </div>
 
+    <div id="modal-membership-checkout" class="modal-overlay fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[70] grid place-items-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="membership-checkout-title">
+        <section class="w-full max-w-lg border-2 border-slate-800 bg-white p-5 shadow-2xl sm:p-6">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+                <div>
+                    <p class="pixel-label text-[9px] text-indigo-700">MEMBERSHIP</p>
+                    <h2 id="membership-checkout-title" class="mt-1 text-2xl font-bold text-slate-900">Checkout / Activation</h2>
+                </div>
+                <button type="button" onclick="closeModal('modal-membership-checkout')" class="text-slate-500 hover:text-slate-900" aria-label="Close membership checkout"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <p class="mt-3 text-sm text-slate-700">Choose an online checkout or submit a payment reference for an administrator to verify. Membership perks unlock only after the payment is verified.</p>
+
+            <div class="mt-4 border border-slate-200 p-4">
+                <h3 class="font-bold text-slate-900">Pay online</h3>
+                <p class="mt-1 text-xs text-slate-600">Continue to the configured Stripe, PayMongo, or other secure payment link.</p>
+                <button id="membership-open-checkout-button" type="button" onclick="startMembershipCheckout()" class="mt-3 bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white">Open secure checkout</button>
+            </div>
+
+            <form id="membership-reference-form" onsubmit="submitMembershipReference(event)" class="mt-4 grid gap-3 border border-slate-200 p-4">
+                <h3 class="font-bold text-slate-900">Manual payment verification</h3>
+                <label class="text-xs font-semibold text-slate-700">Payment method
+                    <select id="membership-payment-method" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm">
+                        <option value="gcash">GCash</option>
+                        <option value="stripe">Stripe</option>
+                        <option value="paymongo">PayMongo</option>
+                        <option value="other">Other</option>
+                    </select>
+                </label>
+                <label class="text-xs font-semibold text-slate-700">Payment reference code
+                    <input id="membership-reference-code" required minlength="4" maxlength="128" pattern="[A-Za-z0-9._/-]{4,128}" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Enter the exact payment reference">
+                </label>
+                <button type="submit" class="justify-self-start bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white">Submit for verification</button>
+            </form>
+
+            <div id="membership-demo-section" class="mt-4 hidden border border-amber-300 bg-amber-50 p-4">
+                <h3 class="font-bold text-slate-900">Development demo activation</h3>
+                <p class="mt-1 text-xs text-slate-700">Only enabled in non-production environments with a server-side demo code.</p>
+                <label class="mt-3 block text-xs font-semibold text-slate-700">Demo code
+                    <input id="membership-demo-code" type="password" maxlength="128" autocomplete="off" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm">
+                </label>
+                <button type="button" onclick="activateMembershipDemo()" class="mt-3 bg-amber-700 px-4 py-2.5 text-xs font-bold text-white">Activate 30-day demo</button>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+                <button type="button" onclick="refreshMembershipStatus()" class="border border-slate-400 px-4 py-2 text-xs font-bold text-slate-800">Check membership status</button>
+                <p id="membership-checkout-feedback" class="text-xs text-slate-600" role="status" aria-live="polite"></p>
+            </div>
+        </section>
+    </div>
+
+    <div id="modal-profile-setup" class="modal-overlay fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[140] grid place-items-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="profile-setup-title">
+        <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto border-2 border-slate-800 bg-white p-5 shadow-2xl sm:p-6">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+                <div>
+                    <p class="pixel-label text-[9px] text-emerald-700">YOUR LOCATELLY PROFILE</p>
+                    <h2 id="profile-setup-title" class="mt-2 text-xl font-bold text-slate-900">Set up your profile</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-slate-600">Add a name and optional contact details so you can personalize your account. You can update these any time in Settings.</p>
+                </div>
+                <img src="/Locatelly-logo.png" alt="Locatelly" class="h-10 w-10 border border-slate-300 object-cover">
+            </div>
+            <form id="profile-setup-form" onsubmit="saveProfileSetup(event)" class="mt-4 grid gap-3 sm:grid-cols-2">
+                <div class="flex items-center gap-3 sm:col-span-2">
+                    <div id="profile-setup-avatar-preview" aria-label="Profile picture preview"></div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-700">Profile picture</p>
+                        <input id="profile-setup-avatar-file" type="file" accept="image/*" class="sr-only" onchange="handleProfileSetupAvatarUpload(this)">
+                        <button type="button" onclick="document.getElementById('profile-setup-avatar-file').click()" class="mt-2 border border-slate-400 px-3 py-2 text-xs font-bold text-slate-800">Upload picture</button>
+                    </div>
+                </div>
+                <label class="text-xs font-semibold text-slate-600">Full name
+                    <input id="profile-setup-full-name" required maxlength="100" autocomplete="name" oninput="updateProfileSetupAvatarPreview()" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Your name">
+                </label>
+                <label class="text-xs font-semibold text-slate-600">Username (optional)
+                    <input id="profile-setup-username" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9._-]{3,32}" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Letters, numbers, dots, _ or -">
+                </label>
+                <label class="text-xs font-semibold text-slate-600">Birthday (optional)
+                    <input id="profile-setup-birthday" type="date" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm">
+                </label>
+                <label class="text-xs font-semibold text-slate-600">Phone / contact (optional)
+                    <input id="profile-setup-phone" type="tel" maxlength="40" autocomplete="tel" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="Phone number">
+                </label>
+                <label class="text-xs font-semibold text-slate-600 sm:col-span-2">About you (optional)
+                    <textarea id="profile-setup-notes" maxlength="500" rows="2" class="mt-1 w-full border border-slate-300 px-3 py-2 text-sm" placeholder="A short bio or recovery note"></textarea>
+                </label>
+                <p id="profile-setup-feedback" class="text-xs text-red-700 sm:col-span-2" role="status" aria-live="polite"></p>
+                <div class="flex flex-wrap justify-end gap-2 sm:col-span-2">
+                    <button type="button" onclick="skipProfileSetup()" class="border border-slate-400 px-4 py-2 text-xs font-bold text-slate-700">Skip for now</button>
+                    <button id="profile-setup-submit" type="submit" class="bg-emerald-700 px-4 py-2 text-xs font-bold text-white">Save and continue</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-user-guide" class="modal-overlay fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[140] grid place-items-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="user-guide-title">
+        <div class="w-full max-w-3xl max-h-[90vh] overflow-y-auto border-2 border-slate-800 bg-white p-5 shadow-2xl sm:p-6">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+                <div>
+                    <p class="pixel-label text-[9px] text-emerald-700">QUICK START</p>
+                    <h2 id="user-guide-title" class="mt-2 text-xl font-bold text-slate-900">How to use Locatelly</h2>
+                    <p class="mt-1 text-xs text-slate-600">Tag your belongings, print a QR label, and scan it to help an item find its way home.</p>
+                </div>
+                <button type="button" onclick="closeModal('modal-user-guide')" class="border border-slate-300 px-2 py-1 text-xl leading-none text-slate-600" aria-label="Close guide">×</button>
+            </div>
+            <div class="mt-4 grid gap-3 md:grid-cols-3">
+                <article class="border border-slate-200 bg-slate-50 p-4">
+                    <h3 class="font-bold text-slate-900"><i class="fa-solid fa-tag mr-2 text-emerald-700"></i>1. Tag an item</h3>
+                    <p class="mt-2 text-xs leading-relaxed text-slate-600">From Dashboard choose <strong>Tag Item</strong>. Enter an item name and category, add recovery instructions, then save to create its QR tag. Avoid putting a home address or sensitive details on a public tag.</p>
+                </article>
+                <article class="border border-slate-200 bg-slate-50 p-4">
+                    <h3 class="font-bold text-slate-900"><i class="fa-solid fa-print mr-2 text-indigo-700"></i>2. Print the QR tag</h3>
+                    <p class="mt-2 text-xs leading-relaxed text-slate-600">Choose <strong>Print Sticker Sheet</strong> on Dashboard to select registered items and print their labels. You can also print or save an individual QR badge from its item card. Attach the printed tag where it can be found easily.</p>
+                </article>
+                <article class="border border-slate-200 bg-slate-50 p-4">
+                    <h3 class="font-bold text-slate-900"><i class="fa-solid fa-qrcode mr-2 text-amber-700"></i>3. Scan a tag</h3>
+                    <p class="mt-2 text-xs leading-relaxed text-slate-600">Open <strong>Scanner</strong>, allow camera access, and line up the QR code in the frame. Or choose <strong>Scan QR from Photo</strong>. A finder can also scan the tag with their phone camera to view the recovery page and notify you.</p>
+                </article>
+            </div>
+            <div class="mt-4 flex flex-wrap justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-user-guide');openModal('modal-add-item')" class="border border-slate-400 px-4 py-2 text-xs font-bold text-slate-800">Tag an item</button>
+                <button type="button" onclick="closeModal('modal-user-guide');openModal('modal-sticker-sheet')" class="border border-slate-400 px-4 py-2 text-xs font-bold text-slate-800">Print options</button>
+                <button type="button" onclick="closeModal('modal-user-guide');switchView('scanner')" class="bg-emerald-700 px-4 py-2 text-xs font-bold text-white">Open scanner</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Add Item Modal -->
     <div id="modal-add-item" class="modal-overlay fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
@@ -1402,7 +1589,7 @@
                 <div id="modal-qr-container" class="p-3 bg-white rounded-xl shadow-md border"></div>
                 <div class="text-center">
                     <p id="qr-modal-item-name" class="font-bold text-slate-900 text-base">Item Name</p>
-                    <p id="qr-modal-owner" class="text-xs text-slate-500">Property of Alex Johnson</p>
+                    <p id="qr-modal-owner" class="text-xs text-slate-500">Item owner</p>
                     <p id="qr-modal-reward" class="text-[11px] font-semibold text-amber-600 mt-1 hidden"></p>
                 </div>
                 <p class="text-[10px] text-slate-400 italic">LOST? Scan code to notify owner securely</p>
@@ -1414,9 +1601,12 @@
                 </div>
             </div>
 
-            <div class="flex gap-2 no-print">
+            <div class="grid grid-cols-2 gap-2 no-print">
                 <button onclick="printQRBadge()" class="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-2">
                     <i class="fa-solid fa-print"></i> Print Badge
+                </button>
+                <button onclick="downloadQRBadge()" class="flex-1 py-2 px-3 border border-slate-300 bg-white text-slate-800 text-xs font-semibold rounded-lg flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-download"></i> Download PNG
                 </button>
                 <button onclick="writeNfcTag()" class="flex-1 py-2 px-3 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-2">
                     <i class="fa-solid fa-wifi"></i> Write NFC Tag
@@ -1444,7 +1634,10 @@
 
             <div class="flex justify-end gap-2 no-print">
                 <button onclick="closeModal('modal-sticker-sheet')" class="px-4 py-2 border rounded-lg text-xs text-slate-600">Close</button>
-                <button onclick="window.print()" class="px-4 py-2 bg-slate-900 text-white font-semibold rounded-lg text-xs flex items-center gap-2">
+                <button onclick="downloadStickerSheet()" class="px-4 py-2 border border-slate-300 bg-white text-slate-800 font-semibold rounded-lg text-xs flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i> Download PNG
+                </button>
+                <button onclick="printStickerSheet()" class="px-4 py-2 bg-slate-900 text-white font-semibold rounded-lg text-xs flex items-center gap-2">
                     <i class="fa-solid fa-print"></i> Print Sticker Sheet
                 </button>
             </div>
@@ -1571,56 +1764,19 @@
 
     <!-- Application Script -->
     <script>
-        // Default Sample Data
-        const DEFAULT_ITEMS = [
-            {
-                id: 'item-101',
-                name: 'MacBook Pro 16"',
-                category: 'Gadgets',
-                owner: 'Alex Johnson',
-                contact: 'alex.j@example.com / 555-0199',
-                reward: '$50 Cash Reward',
-                message: 'Reward offered if returned safely! Contains important work files.',
-                offlineInstructions: 'No internet? Please call or text the owner using the number below.',
-                isLost: true,
-                progressStatus: 'searching',
-                createdAt: new Date().toISOString()
-            },
-            {
-                id: 'item-102',
-                name: 'Car & House Keys',
-                category: 'Keys',
-                owner: 'Alex Johnson',
-                contact: 'alex.j@example.com',
-                reward: '',
-                message: 'Please leave with building concierge if found.',
-                isLost: false,
-                progressStatus: 'safe',
-                createdAt: new Date().toISOString()
-            }
-        ];
-
-        const DEFAULT_ALERTS = [
-            {
-                id: 'alert-1',
-                itemId: 'item-101',
-                itemName: 'MacBook Pro 16"',
-                timestamp: new Date(Date.now() - 3600000).toLocaleString(),
-                contact: '',
-                notes: 'Found left under Table 4 at Bean & Brew Cafe.',
-                coords: '37.7749, -122.4194',
-                messages: [
-                    { sender: 'finder', text: 'Hi Alex, I found your laptop at Bean & Brew!', time: '1 hour ago' },
-                    { sender: 'owner', text: 'Thank goodness! I am 5 minutes away, can I meet you there?', time: '55 mins ago' }
-                ]
-            }
-        ];
-
+        const DEFAULT_ITEMS = [];
+        const DEFAULT_ALERTS = [];
         migrateLocatellyStorageKeys();
 
         // Global State
         let items = JSON.parse(localStorage.getItem('locatelly_items')) || DEFAULT_ITEMS;
         let alerts = JSON.parse(localStorage.getItem('locatelly_alerts')) || DEFAULT_ALERTS;
+        const sampleItemIds = new Set(['item-101', 'item-102']);
+        const savedItemCount = items.length;
+        const savedAlertCount = alerts.length;
+        items = items.filter(item => !sampleItemIds.has(item.id));
+        alerts = alerts.filter(alert => alert.id !== 'alert-1' && !sampleItemIds.has(alert.itemId));
+        if (items.length !== savedItemCount || alerts.length !== savedAlertCount) saveData();
         let activeQrItem = null;
         let activeChatAlertId = null;
         let activeChatSender = 'owner';
@@ -1629,6 +1785,9 @@
         let remoteFinderItem = null;
         let remoteReportSyncTimer = null;
         let cameraStream = null;
+        let cameraScanFrame = 0;
+        let qrBarcodeDetector = null;
+        let qrScannerCanvas = null;
         let retraceArStream = null;
         let retraceWatchId = null;
         let retraceCurrentPosition = null;
@@ -1636,15 +1795,8 @@
         let retraceOrientationHandler = null;
         const DEFAULT_APP_SETTINGS = { compact: false, reducedMotion: false, theme: 'system' };
         let appSettings = loadAppSettings();
-        const THEME_PALETTES = ['blue', 'green', 'red', 'yellow', 'purple', 'teal', 'black', 'white'];
-        let themePalette = (() => {
-            try {
-                const saved = localStorage.getItem('locatelly_theme_palette');
-                return THEME_PALETTES.includes(saved) ? saved : 'blue';
-            } catch {
-                return 'blue';
-            }
-        })();
+        const DEFAULT_THEME_COLORS = { background: '#00008B', accent: '#60A5FA' };
+        let themeColors = loadCustomColors();
         const SHOP_CATALOG = [
             { id: 'theme-neon', category: 'theme', value: 'neon', name: 'Neon Grid', description: 'Cool cyan arcade colors.', cost: 120, icon: 'fa-bolt' },
             { id: 'theme-sunset', category: 'theme', value: 'sunset', name: 'Sunset Quest', description: 'Warm orange and cream palette.', cost: 120, icon: 'fa-sun' },
@@ -1658,6 +1810,7 @@
         let accountSession = loadAccountSession();
         let accountProfile = null;
         let accountUser = null;
+        let profileSetupAvatarDataUrl = null;
         let membershipStatusResolved = false;
         let membershipPaymentPending = false;
         let membershipStatusPoll = null;
@@ -1894,6 +2047,266 @@
             }
         }
 
+        function loadCustomColors() {
+            try {
+                const background = localStorage.getItem('locatelly_custom_background');
+                const accent = localStorage.getItem('locatelly_custom_accent');
+                return {
+                    background: /^#[0-9a-f]{6}$/i.test(background || '') ? background.toUpperCase() : DEFAULT_THEME_COLORS.background,
+                    accent: /^#[0-9a-f]{6}$/i.test(accent || '') ? accent.toUpperCase() : DEFAULT_THEME_COLORS.accent
+                };
+            } catch (error) {
+                console.error('Unable to load custom Locatelly colors:', error);
+                return { ...DEFAULT_THEME_COLORS };
+            }
+        }
+
+        function luminanceFromHex(color) {
+            const channels = color.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+            if (!channels) return 0;
+            const rgb = channels.slice(1).map(channel => parseInt(channel, 16) / 255);
+            const linear = rgb.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+            return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+        }
+
+        function readableForeground(background) {
+            const luminance = luminanceFromHex(background);
+            const darkInkLuminance = luminanceFromHex('#0F172A');
+            const whiteContrast = 1.05 / (luminance + 0.05);
+            const darkContrast = (luminance + 0.05) / (darkInkLuminance + 0.05);
+            return whiteContrast > darkContrast ? '#FFFFFF' : '#0F172A';
+        }
+
+        function applyCustomColors(background, accent) {
+            if (!/^#[0-9a-f]{6}$/i.test(background) || !/^#[0-9a-f]{6}$/i.test(accent)) return;
+            themeColors = { background: background.toUpperCase(), accent: accent.toUpperCase() };
+            document.documentElement.style.setProperty('--pixel-paper', themeColors.background);
+            document.documentElement.style.setProperty('--pixel-page-foreground', readableForeground(themeColors.background));
+            document.documentElement.style.setProperty('--pixel-accent', themeColors.accent);
+            document.documentElement.style.setProperty('--pixel-green', themeColors.accent);
+            const backgroundPicker = document.getElementById('setting-background-color');
+            const backgroundHex = document.getElementById('setting-background-hex');
+            const accentPicker = document.getElementById('setting-accent-color');
+            const accentHex = document.getElementById('setting-accent-hex');
+            if (backgroundPicker) backgroundPicker.value = themeColors.background;
+            if (backgroundHex) backgroundHex.value = themeColors.background;
+            if (accentPicker) accentPicker.value = themeColors.accent;
+            if (accentHex) accentHex.value = themeColors.accent;
+            try {
+                localStorage.setItem('locatelly_custom_background', themeColors.background);
+                localStorage.setItem('locatelly_custom_accent', themeColors.accent);
+            } catch (error) {
+                console.error('Unable to save custom Locatelly colors:', error);
+            }
+            if (window.parent !== window) {
+                window.parent.postMessage({
+                    type: 'locatelly-theme-background',
+                    color: themeColors.background
+                }, window.location.origin);
+            }
+        }
+
+        function previewCustomColors() {
+            const background = document.getElementById('setting-background-color').value;
+            const accent = document.getElementById('setting-accent-color').value;
+            applyCustomColors(background, accent);
+        }
+
+        async function saveCustomColors() {
+            const background = document.getElementById('setting-background-hex').value.trim();
+            const accent = document.getElementById('setting-accent-hex').value.trim();
+            if (!/^#[0-9a-f]{6}$/i.test(background) || !/^#[0-9a-f]{6}$/i.test(accent)) {
+                showToast('Use six-digit hex colors such as #00008B.', 'warning');
+                applyCustomColors(themeColors.background, themeColors.accent);
+                return;
+            }
+            applyCustomColors(background, accent);
+            if (!accountUser) return;
+            try {
+                await saveProfilePatch({
+                    background_color: themeColors.background,
+                    accent_color: themeColors.accent
+                });
+            } catch (error) {
+                showToast(error.message || 'Colors are saved on this device but could not sync.', 'warning');
+            }
+        }
+
+        function renderAvatar(name, photoDataUrl, size = 'avatar-large') {
+            const displayName = String(name || 'Locatelly user').trim() || 'Locatelly user';
+            const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+            if (isSafePhotoDataUrl(photoDataUrl)) {
+                return `<span class="inline-flex">
+                    <img class="avatar-circle ${size}" src="${escapeHtml(photoDataUrl)}" alt="Profile photo for ${escapeHtml(displayName)}" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">
+                    <span class="avatar-circle ${size} hidden" role="img" aria-label="${escapeHtml(displayName)} initials">${escapeHtml(initials)}</span>
+                </span>`;
+            }
+            return `<span class="avatar-circle ${size}" role="img" aria-label="${escapeHtml(displayName)} initials">${escapeHtml(initials)}</span>`;
+        }
+
+        function updateProfileSetupAvatarPreview() {
+            const profile = accountProfile || {};
+            document.getElementById('profile-setup-avatar-preview').innerHTML = renderAvatar(
+                document.getElementById('profile-setup-full-name').value
+                    || profile.full_name
+                    || accountUser?.email
+                    || 'Locatelly user',
+                profileSetupAvatarDataUrl
+            );
+        }
+
+        function openProfileSetup() {
+            const profile = accountProfile || {};
+            profileSetupAvatarDataUrl = profile.avatar_data_url || null;
+            document.getElementById('profile-setup-full-name').value = profile.full_name || '';
+            document.getElementById('profile-setup-username').value = profile.username || '';
+            document.getElementById('profile-setup-birthday').value = profile.birthday || '';
+            document.getElementById('profile-setup-phone').value = profile.phone || '';
+            document.getElementById('profile-setup-notes').value = profile.profile_notes || '';
+            document.getElementById('profile-setup-feedback').textContent = '';
+            updateProfileSetupAvatarPreview();
+            openModal('modal-profile-setup');
+        }
+
+        async function handleProfileSetupAvatarUpload(input) {
+            const file = input.files?.[0];
+            if (!file) return;
+            try {
+                profileSetupAvatarDataUrl = await resizeFinderPhoto(file, 256);
+                updateProfileSetupAvatarPreview();
+            } catch (error) {
+                showToast(error.message || 'Could not prepare this profile picture.', 'error');
+            } finally {
+                input.value = '';
+            }
+        }
+
+        async function saveProfileSetup(event) {
+            event.preventDefault();
+            const button = document.getElementById('profile-setup-submit');
+            const feedback = document.getElementById('profile-setup-feedback');
+            button.disabled = true;
+            feedback.textContent = 'Saving your profile…';
+            try {
+                await saveProfilePatch({
+                    full_name: document.getElementById('profile-setup-full-name').value.trim(),
+                    username: document.getElementById('profile-setup-username').value.trim(),
+                    birthday: document.getElementById('profile-setup-birthday').value || null,
+                    phone: document.getElementById('profile-setup-phone').value.trim(),
+                    profile_notes: document.getElementById('profile-setup-notes').value.trim(),
+                    avatar_data_url: profileSetupAvatarDataUrl
+                });
+                closeModal('modal-profile-setup');
+                showToast('Your profile is ready.', 'success');
+                showFirstUseGuide();
+            } catch (error) {
+                feedback.textContent = error.message || 'Could not save your profile.';
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        function skipProfileSetup() {
+            closeModal('modal-profile-setup');
+            showFirstUseGuide();
+        }
+
+        function openUserGuide() {
+            try {
+                localStorage.setItem('locatelly_user_guide_seen', 'yes');
+            } catch (error) {
+                console.error('Unable to save the Locatelly guide preference:', error);
+            }
+            openModal('modal-user-guide');
+        }
+
+        function showFirstUseGuide() {
+            try {
+                if (localStorage.getItem('locatelly_user_guide_seen') === 'yes') return;
+            } catch (error) {
+                console.error('Unable to check the Locatelly guide preference:', error);
+            }
+            openUserGuide();
+        }
+
+        function continueAfterGoogleSignIn() {
+            localStorage.removeItem('locatelly_google_onboarding_pending');
+            activatePrototypeApp();
+            if (!accountProfile?.full_name) {
+                openProfileSetup();
+                return;
+            }
+            showFirstUseGuide();
+        }
+
+        function syncPersonalDetailsControls() {
+            const profile = accountProfile || {};
+            document.getElementById('profile-username').value = profile.username || '';
+            document.getElementById('profile-full-name').value = profile.full_name || '';
+            document.getElementById('profile-birthday').value = profile.birthday || '';
+            document.getElementById('profile-phone').value = profile.phone || '';
+            document.getElementById('profile-notes').value = profile.profile_notes || '';
+            document.getElementById('profile-avatar-preview').innerHTML = renderAvatar(
+                profile.full_name || profile.username || accountUser?.email || 'Locatelly user',
+                profile.avatar_data_url
+            );
+            document.getElementById('remove-profile-avatar').classList.toggle('hidden', !profile.avatar_data_url);
+        }
+
+        async function saveProfilePatch(fields) {
+            const accessToken = await getAccountAccessToken();
+            if (!accessToken) throw new Error('Sign in before saving account profile details.');
+            const response = await fetch('/api/account/profile', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+                body: JSON.stringify({ action: 'profile', ...fields })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.profile) throw new Error(result.error || 'Could not save your profile.');
+            accountProfile = { ...accountProfile, ...result.profile };
+            updateAccountUI();
+            return accountProfile;
+        }
+
+        async function savePersonalDetails(event) {
+            event.preventDefault();
+            try {
+                await saveProfilePatch({
+                    username: document.getElementById('profile-username').value.trim(),
+                    full_name: document.getElementById('profile-full-name').value.trim(),
+                    birthday: document.getElementById('profile-birthday').value || null,
+                    phone: document.getElementById('profile-phone').value.trim(),
+                    profile_notes: document.getElementById('profile-notes').value.trim()
+                });
+                document.getElementById('account-settings-feedback').textContent = 'Personal details saved to your Locatelly profile.';
+            } catch (error) {
+                document.getElementById('account-settings-feedback').textContent = error.message || 'Could not save personal details.';
+            }
+        }
+
+        async function handleProfileAvatarUpload(input) {
+            const file = input.files?.[0];
+            if (!file) return;
+            try {
+                const avatarDataUrl = await resizeFinderPhoto(file, 256);
+                await saveProfilePatch({ avatar_data_url: avatarDataUrl });
+                showToast('Profile picture saved.', 'success');
+            } catch (error) {
+                showToast(error.message || 'Could not save this profile picture.', 'error');
+            } finally {
+                input.value = '';
+            }
+        }
+
+        async function removeProfileAvatar() {
+            try {
+                await saveProfilePatch({ avatar_data_url: null });
+                showToast('Profile picture removed.', 'success');
+            } catch (error) {
+                showToast(error.message || 'Could not remove this profile picture.', 'error');
+            }
+        }
+
         function loadAccountSession() {
             try {
                 const session = JSON.parse(localStorage.getItem('locatelly_account_session') || 'null');
@@ -1948,14 +2361,19 @@
             const balance = Number(accountProfile?.coins || 0);
             document.getElementById('coin-balance').textContent = String(balance);
             document.getElementById('shop-coin-balance').textContent = String(balance);
-            const status = accountUser
-                ? `Signed in as ${accountUser.email || 'Locatelly user'} · ${balance} coins.`
+            const signedIn = !!accountSession;
+            const email = accountUser?.email || 'Loading account…';
+            document.getElementById('account-signed-badge').classList.toggle('hidden', !signedIn);
+            document.getElementById('account-settings-status-text').textContent = signedIn
+                ? `${email} · ${balance} coins${accountProfile?.full_name ? ` · ${accountProfile.full_name}` : ''}.`
                 : 'Guest mode: sign in to sync coins and cosmetics.';
-            document.getElementById('account-settings-status').textContent = status;
-            document.getElementById('account-signout-button').classList.toggle('hidden', !accountUser);
-            document.getElementById('shop-account-note').textContent = accountUser
+            document.getElementById('account-settings-form').classList.toggle('hidden', signedIn);
+            document.getElementById('personal-details-panel').classList.toggle('hidden', !signedIn);
+            document.getElementById('account-signout-button').classList.toggle('hidden', !signedIn);
+            document.getElementById('shop-account-note').textContent = signedIn
                 ? 'Your coin balance and unlocked cosmetics are saved to your Locatelly profile.'
                 : 'Sign in in Settings to purchase and equip account-synced cosmetics.';
+            syncPersonalDetailsControls();
             renderMembership();
         }
 
@@ -2001,8 +2419,8 @@
             accountUser = result.user;
             accountProfile = result.profile;
             membershipStatusResolved = !!accountProfile;
-            if (accountProfile?.theme_palette && THEME_PALETTES.includes(accountProfile.theme_palette)) {
-                applyThemePalette(accountProfile.theme_palette);
+            if (accountProfile?.background_color && accountProfile?.accent_color) {
+                applyCustomColors(accountProfile.background_color, accountProfile.accent_color);
             }
             updateAccountUI();
             applyAccountCustomizations();
@@ -2067,6 +2485,7 @@
                 activatePrototypeApp();
                 feedback.textContent = `Signed in as ${accountUser.email || email}.`;
                 showToast('Signed in. Your rewards and cosmetics are ready.', 'success');
+                showFirstUseGuide();
             } catch (error) {
                 feedback.textContent = error.message || 'Could not authenticate.';
             }
@@ -2076,6 +2495,99 @@
             let binary = '';
             for (const byte of bytes) binary += String.fromCharCode(byte);
             return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        let locatellyNativeApp = false;
+
+        window.addEventListener('message', event => {
+            if (event.origin !== location.origin || event.source !== window.parent) return;
+            if (event.data?.type === 'locatelly-native-state') {
+                locatellyNativeApp = event.data.isNative === true;
+                return;
+            }
+            if (event.data?.type === 'locatelly-external-status') {
+                const feedback = document.getElementById('membership-checkout-feedback');
+                if (feedback && !document.getElementById('modal-membership-checkout').classList.contains('hidden')) {
+                    feedback.textContent = event.data.error || 'Could not open the checkout.';
+                } else if (event.data.error) {
+                    showToast(event.data.error, 'error');
+                }
+                return;
+            }
+            if (event.data?.type === 'locatelly-native-share-status') {
+                showToast(event.data.error || event.data.message || 'Image ready to print or share.', event.data.error ? 'error' : 'success');
+                return;
+            }
+            if (event.data?.type === 'locatelly-oauth-status') {
+                const feedback = document.getElementById('account-auth-status');
+                const settingsFeedback = document.getElementById('account-settings-feedback');
+                if (feedback) feedback.textContent = event.data.error || '';
+                if (settingsFeedback) settingsFeedback.textContent = event.data.error || '';
+                return;
+            }
+            if (event.data?.type !== 'locatelly-oauth-callback' || typeof event.data.url !== 'string') return;
+
+            completeNativeGoogleSignIn(event.data.url).catch(error => {
+                localStorage.removeItem('locatelly_google_code_verifier');
+                sessionStorage.removeItem('locatelly_google_code_verifier');
+                localStorage.removeItem('locatelly_google_onboarding_pending');
+                const message = error.message || 'Could not finish Google sign-in.';
+                document.getElementById('account-auth-status').textContent = message;
+                document.getElementById('account-settings-feedback').textContent = message;
+            });
+        });
+
+        async function completeNativeGoogleSignIn(callbackUrl) {
+            const callback = new URL(callbackUrl);
+            const callbackHash = new URLSearchParams(callback.hash.slice(1));
+            const providerError = callback.searchParams.get('error_description')
+                || callback.searchParams.get('error')
+                || callbackHash.get('error_description')
+                || callbackHash.get('error');
+            if (providerError) throw new Error(providerError);
+
+            const code = callback.searchParams.get('code') || callbackHash.get('code');
+            let session;
+            if (code) {
+                const codeVerifier = localStorage.getItem('locatelly_google_code_verifier')
+                    || sessionStorage.getItem('locatelly_google_code_verifier');
+                if (!codeVerifier) throw new Error('The Google sign-in session expired. Please try again.');
+                const response = await fetch('/api/account/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'oauth-exchange', code, codeVerifier }),
+                    cache: 'no-store'
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.session?.accessToken || !result.session?.refreshToken) {
+                    throw new Error(result.error || 'Could not finish Google sign-in.');
+                }
+                session = result.session;
+            } else {
+                const accessToken = callback.searchParams.get('access_token') || callbackHash.get('access_token');
+                const refreshToken = callback.searchParams.get('refresh_token') || callbackHash.get('refresh_token');
+                if (!accessToken || !refreshToken) {
+                    throw new Error('The Google sign-in response did not include a session.');
+                }
+                session = {
+                    accessToken,
+                    refreshToken,
+                    expiresIn: Number(callback.searchParams.get('expires_in') || callbackHash.get('expires_in') || 3600)
+                };
+            }
+
+            saveAccountSession({
+                ...session,
+                expiresAt: Date.now() + Number(session.expiresIn || 3600) * 1000
+            });
+            localStorage.removeItem('locatelly_google_code_verifier');
+            sessionStorage.removeItem('locatelly_google_code_verifier');
+            await loadAccountProfile();
+            sessionStorage.removeItem('locatelly_guest_mode');
+            continueAfterGoogleSignIn();
+            document.getElementById('account-auth-status').textContent = `Signed in as ${accountUser.email || 'your Google account'}.`;
+            document.getElementById('account-settings-feedback').textContent = 'Google sign-in complete.';
+            showToast('Signed in. Your rewards and cosmetics are ready.', 'success');
         }
 
         async function signInWithGoogle(feedbackId) {
@@ -2098,7 +2610,9 @@
                     body: JSON.stringify({
                         action: 'oauth-url',
                         codeChallenge,
-                        redirectTo: new URL('/auth/callback', location.origin).toString()
+                        redirectTo: locatellyNativeApp
+                            ? 'com.locatelly.app://login-callback'
+                            : new URL('/auth/callback', location.origin).toString()
                     })
                 });
                 const result = await response.json().catch(() => ({}));
@@ -2106,10 +2620,21 @@
                     throw new Error(result.error || 'Google sign-in is not configured.');
                 }
 
-                window.top.location.assign(result.authorizationUrl);
+                if (locatellyNativeApp) {
+                    localStorage.setItem('locatelly_google_onboarding_pending', 'yes');
+                    window.parent.postMessage(
+                        { type: 'locatelly-oauth-open', url: result.authorizationUrl },
+                        location.origin
+                    );
+                    feedback.textContent = 'Continue signing in with Google in the browser…';
+                } else {
+                    localStorage.setItem('locatelly_google_onboarding_pending', 'yes');
+                    window.top.location.assign(result.authorizationUrl);
+                }
             } catch (error) {
                 localStorage.removeItem('locatelly_google_code_verifier');
                 sessionStorage.removeItem('locatelly_google_code_verifier');
+                localStorage.removeItem('locatelly_google_onboarding_pending');
                 feedback.textContent = error.message || 'Could not start Google sign-in.';
             }
         }
@@ -2212,39 +2737,6 @@
             }
         }
 
-        function applyThemePalette(palette) {
-            if (!THEME_PALETTES.includes(palette)) return;
-            themePalette = palette;
-            document.documentElement.dataset.themePalette = palette;
-            try {
-                localStorage.setItem('locatelly_theme_palette', palette);
-            } catch (error) {
-                console.error('Unable to save the Locatelly color palette:', error);
-            }
-            const control = document.getElementById('setting-palette');
-            if (control) control.value = palette;
-        }
-
-        async function updateThemePalette(palette) {
-            if (!THEME_PALETTES.includes(palette)) return;
-            applyThemePalette(palette);
-            if (!accountSession) return;
-            try {
-                const accessToken = await getAccountAccessToken();
-                if (!accessToken) return;
-                const response = await fetch('/api/account/profile', {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-                    body: JSON.stringify({ action: 'theme_palette', palette })
-                });
-                const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(result.error || 'Could not sync your color palette.');
-                accountProfile = { ...accountProfile, ...result.profile };
-            } catch (error) {
-                showToast(error.message || 'The palette is saved on this device but could not sync.', 'warning');
-            }
-        }
-
         function renderMembership() {
             const status = document.getElementById('membership-status');
             const checkoutButton = document.getElementById('membership-checkout-button');
@@ -2282,15 +2774,31 @@
             }
         }
 
-        async function startMembershipCheckout() {
+        async function openMembershipCheckout() {
             if (!accountSession) {
                 showToast('Sign in before starting a membership checkout.', 'info');
                 switchView('settings');
                 return;
             }
-            const button = document.getElementById('membership-checkout-button');
+            document.getElementById('membership-checkout-feedback').textContent = 'Choose an online checkout or submit a reference for manual verification.';
+            document.getElementById('membership-demo-section').classList.add('hidden');
+            openModal('modal-membership-checkout');
+            try {
+                const response = await fetch('/api/membership/demo', { cache: 'no-store' });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Could not load membership options.');
+                document.getElementById('membership-demo-section').classList.toggle('hidden', result.enabled !== true);
+            } catch (error) {
+                console.error('Could not load membership demo options:', error);
+                document.getElementById('membership-checkout-feedback').textContent = error.message || 'Could not load membership options.';
+            }
+        }
+
+        async function startMembershipCheckout() {
+            const button = document.getElementById('membership-open-checkout-button');
+            const feedback = document.getElementById('membership-checkout-feedback');
             button.disabled = true;
-            button.textContent = 'Opening secure checkout…';
+            button.textContent = 'Opening checkout…';
             try {
                 const accessToken = await getAccountAccessToken();
                 if (!accessToken) throw new Error('Sign in before starting checkout.');
@@ -2303,14 +2811,109 @@
                     throw new Error(result.error || 'Could not start membership checkout.');
                 }
                 const checkoutUrl = new URL(result.url);
-                if (checkoutUrl.protocol !== 'https:' || checkoutUrl.hostname !== 'checkout.stripe.com') {
-                    throw new Error('The membership checkout returned an unexpected destination.');
+                if (checkoutUrl.protocol !== 'https:' || checkoutUrl.username || checkoutUrl.password) {
+                    throw new Error('The membership checkout returned an invalid destination.');
                 }
-                window.top.location.assign(checkoutUrl.toString());
+                if (locatellyNativeApp) {
+                    window.parent.postMessage(
+                        { type: 'locatelly-external-open', url: checkoutUrl.toString() },
+                        location.origin
+                    );
+                    feedback.textContent = 'Checkout opened. Return here after paying, then check your membership status or submit the payment reference.';
+                } else {
+                    window.location.assign(checkoutUrl.toString());
+                }
             } catch (error) {
-                showToast(error.message || 'Could not start membership checkout.', 'warning');
+                feedback.textContent = error.message || 'Could not start membership checkout.';
+            } finally {
                 button.disabled = false;
-                button.textContent = 'Upgrade membership';
+                button.textContent = 'Open secure checkout';
+            }
+        }
+
+        async function submitMembershipReference(event) {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const button = form.querySelector('button[type="submit"]');
+            const feedback = document.getElementById('membership-checkout-feedback');
+            button.disabled = true;
+            button.textContent = 'Submitting…';
+            try {
+                const accessToken = await getAccountAccessToken();
+                if (!accessToken) throw new Error('Sign in before submitting a payment reference.');
+                const response = await fetch('/api/membership/requests', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${accessToken}`
+                    },
+                    body: JSON.stringify({
+                        paymentMethod: document.getElementById('membership-payment-method').value,
+                        referenceCode: document.getElementById('membership-reference-code').value.trim()
+                    })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Could not submit your payment reference.');
+                document.getElementById('membership-reference-code').value = '';
+                feedback.textContent = 'Reference submitted. Your membership will unlock after an administrator verifies the payment.';
+                showToast('Payment reference submitted for verification.', 'success');
+            } catch (error) {
+                feedback.textContent = error.message || 'Could not submit your payment reference.';
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Submit for verification';
+            }
+        }
+
+        async function activateMembershipDemo() {
+            const button = document.querySelector('#membership-demo-section button');
+            const feedback = document.getElementById('membership-checkout-feedback');
+            const code = document.getElementById('membership-demo-code').value;
+            button.disabled = true;
+            button.textContent = 'Activating…';
+            try {
+                const accessToken = await getAccountAccessToken();
+                if (!accessToken) throw new Error('Sign in before activating a demo membership.');
+                const response = await fetch('/api/membership/demo', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${accessToken}`
+                    },
+                    body: JSON.stringify({ code })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || result.activated !== true) {
+                    throw new Error(result.error || 'Could not activate demo membership.');
+                }
+                document.getElementById('membership-demo-code').value = '';
+                membershipPaymentPending = false;
+                await loadAccountProfile();
+                feedback.textContent = 'Demo membership activated.';
+                closeModal('modal-membership-checkout');
+                showToast('Demo membership active for 30 days.', 'success');
+            } catch (error) {
+                feedback.textContent = error.message || 'Could not activate demo membership.';
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Activate 30-day demo';
+            }
+        }
+
+        async function refreshMembershipStatus() {
+            const feedback = document.getElementById('membership-checkout-feedback');
+            try {
+                await loadAccountProfile();
+                if (accountProfile?.is_member === true) {
+                    membershipPaymentPending = false;
+                    feedback.textContent = 'Membership is active. No Pop-Up Ads and daily check-ins are unlocked.';
+                    closeModal('modal-membership-checkout');
+                    showToast('Your Locatelly membership is active.', 'success');
+                } else {
+                    feedback.textContent = 'No verified membership is active yet. If you submitted a reference, an administrator must approve it first.';
+                }
+            } catch (error) {
+                feedback.textContent = error.message || 'Could not refresh membership status.';
             }
         }
 
@@ -2430,8 +3033,63 @@
             localStorage.setItem('locatelly_partner_records', JSON.stringify(partnerRecords));
         }
 
+        function hasCloudItemId(item) {
+            return typeof item?.publicId === 'string'
+                && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.publicId);
+        }
+
         function getPublicItemId(item) {
-            return item.publicId || item.id;
+            return hasCloudItemId(item) ? item.publicId : item.id;
+        }
+
+        function encodeQrFallback(item) {
+            const fallback = {
+                v: 1,
+                n: String(item.name || 'Locatelly item').slice(0, 80),
+                o: String(item.owner || 'Locatelly user').slice(0, 60),
+                l: item.isLost === true ? 1 : 0
+            };
+            const encode = () => {
+                const bytes = new TextEncoder().encode(JSON.stringify(fallback));
+                let binary = '';
+                bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+                return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            };
+            let encoded = encode();
+            for (const field of ['n', 'o']) {
+                while (encoded.length > 1500 && fallback[field].length > 12) {
+                    fallback[field] = fallback[field].slice(0, Math.max(12, fallback[field].length - 12));
+                    encoded = encode();
+                }
+            }
+            return encoded;
+        }
+
+        function decodeQrFallback(encoded, scanId) {
+            if (typeof encoded !== 'string' || encoded.length > 1800 || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+            if (typeof scanId !== 'string' || !scanId || scanId.length > 120) return null;
+            try {
+                const base64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+                const binary = atob(base64 + '='.repeat((4 - base64.length % 4) % 4));
+                const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+                const data = JSON.parse(new TextDecoder().decode(bytes));
+                if (!data || data.v !== 1 || typeof data.n !== 'string' || !data.n.trim()) return null;
+                const text = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
+                return {
+                    id: scanId,
+                    name: text(data.n, 80),
+                    category: 'Item',
+                    owner: text(data.o, 60) || 'Locatelly user',
+                    contact: '',
+                    reward: '',
+                    message: '',
+                    offlineInstructions: 'Use the contact details printed on the tag to reach the owner.',
+                    isLost: data.l === 1,
+                    fallbackOnly: true
+                };
+            } catch {
+                return null;
+            }
         }
 
         function createOwnerAccessToken() {
@@ -2557,7 +3215,7 @@
 
         async function verifyHandoff(event) {
             event.preventDefault();
-            if (!remoteFinderItem?.id) {
+            if (!remoteFinderItem?.id || remoteFinderItem.fallbackOnly) {
                 showToast('Secure handoff verification is available on cloud-backed QR tags.', 'warning');
                 return;
             }
@@ -2616,6 +3274,7 @@
         function enterGuestMode() {
             sessionStorage.setItem('locatelly_guest_mode', 'active');
             activatePrototypeApp();
+            showFirstUseGuide();
         }
 
         function showCloudSignInInfo() {
@@ -2629,7 +3288,6 @@
             setupPullToRefresh();
             applyAppSettings();
             syncAppSettingsControls();
-            applyThemePalette(themePalette);
             applyFinderLanguage();
             renderDashboard();
             renderPartnerDesk();
@@ -2640,13 +3298,25 @@
 
             const urlParams = new URLSearchParams(window.location.search);
             const scanId = urlParams.get('scan_id');
-            const localScanItem = items.find(item => item.id === scanId);
+            const fallbackScanItem = decodeQrFallback(urlParams.get('scan_data'), scanId);
+            const localScanItem = fallbackScanItem ? null : items.find(item => item.id === scanId);
             if (scanId && localScanItem) {
                 activatePrototypeApp();
                 pendingScanCheckpointItemId = scanId;
                 switchView('finder');
                 document.getElementById('finder-item-select').value = scanId;
                 loadFinderViewForItem(scanId);
+            } else if (scanId && fallbackScanItem) {
+                activatePrototypeApp();
+                remoteFinderItem = fallbackScanItem;
+                switchView('finder');
+                document.getElementById('finder-item-select').closest('.no-print').classList.add('hidden');
+                document.getElementById('finder-chat-button').classList.add('hidden');
+                document.querySelector('.finder-quick-actions').style.display = 'none';
+                document.getElementById('finder-form').classList.add('hidden');
+                document.getElementById('finder-mode-notice').innerHTML = '<strong class="font-semibold">Offline QR recovery page:</strong> This tag was printed without cloud publishing. Finder reports are unavailable; use the printed contact details to reach the owner.';
+                populateFinderSelect();
+                loadFinderViewForItem(remoteFinderItem.id);
             } else if (scanId) {
                 activatePrototypeApp();
                 switchView('finder');
@@ -2667,7 +3337,16 @@
                     showToast(error.message || 'Could not load this QR tag. Check your connection and try again.', 'error');
                 }
             } else if (sessionStorage.getItem('locatelly_guest_mode') === 'active' || accountSession) {
-                activatePrototypeApp();
+                if (accountSession
+                    && accountProfile
+                    && localStorage.getItem('locatelly_google_onboarding_pending') === 'yes') {
+                    continueAfterGoogleSignIn();
+                } else {
+                    activatePrototypeApp();
+                    if (localStorage.getItem('locatelly_google_onboarding_pending') !== 'yes') {
+                        showFirstUseGuide();
+                    }
+                }
             }
             if (urlParams.get('membership') === 'success') {
                 membershipPaymentPending = !!accountSession && accountProfile?.is_member !== true;
@@ -2727,12 +3406,19 @@
             document.addEventListener('click', closeAppMenuOnOutsideClick);
             document.getElementById('finder-photo').addEventListener('change', suggestPhotoMatches);
             updateNearbyAlertsStatus();
-            const introDelay = appSettings.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                ? 0
-                : 2000;
-            window.setTimeout(() => {
-                document.getElementById('pixel-intro').classList.add('is-finished');
-            }, introDelay);
+        }
+
+        function finishIntro() {
+            const intro = document.getElementById('pixel-intro');
+            if (intro.classList.contains('is-finished')) return;
+            intro.classList.add('is-finished');
+            intro.setAttribute('aria-hidden', 'true');
+        }
+
+        if (appSettings.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            finishIntro();
+        } else {
+            window.setTimeout(finishIntro, 6000);
         }
 
         // Switch Main Views
@@ -2788,7 +3474,7 @@
             if (activeView === 'dashboard') renderDashboard();
             else if (activeView === 'scanner') renderQuickScanButtons();
             else if (activeView === 'finder') {
-                if (remoteFinderItem?.id) {
+                if (remoteFinderItem?.id && !remoteFinderItem.fallbackOnly) {
                     const response = await fetch(`/api/public/items/${encodeURIComponent(remoteFinderItem.id)}`, { cache: 'no-store' });
                     if (!response.ok) {
                         const result = await response.json().catch(() => ({}));
@@ -3011,11 +3697,10 @@
             const compactControl = document.getElementById('setting-compact');
             const motionControl = document.getElementById('setting-reduced-motion');
             const themeControl = document.getElementById('setting-theme');
-            const paletteControl = document.getElementById('setting-palette');
             if (compactControl) compactControl.checked = appSettings.compact;
             if (motionControl) motionControl.checked = appSettings.reducedMotion;
             if (themeControl) themeControl.value = appSettings.theme;
-            if (paletteControl) paletteControl.value = themePalette;
+            applyCustomColors(themeColors.background, themeColors.accent);
         }
 
         // Dashboard Sub-tabs
@@ -3305,7 +3990,12 @@
                                 </a>
                             ` : ''}
                         </td>
-                        <td class="p-3 text-xs text-slate-700">Anonymous Finder</td>
+                        <td class="p-3 text-xs text-slate-700">
+                            <span class="inline-flex items-center gap-2">
+                                ${renderAvatar('Anonymous Finder', alert.finderAvatarDataUrl, 'avatar-small')}
+                                <span>Anonymous Finder</span>
+                            </span>
+                        </td>
                         <td class="p-3 text-right space-x-2">
                             ${alert.chatClosed
                                 ? '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500"><i class="fa-solid fa-lock"></i> Chat wiped</span>'
@@ -3324,26 +4014,150 @@
         }
 
         // Camera Stream Handler
-        function startCameraStream() {
+        async function startCameraStream() {
             const video = document.getElementById('scanner-video');
             const placeholder = document.getElementById('scanner-placeholder');
+            const reticle = document.getElementById('scanner-reticle');
+            const status = document.getElementById('scanner-status');
+            const startButton = document.getElementById('scanner-start-camera');
 
+            if (cameraStream) return;
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                showToast('Camera access is not available in this browser or page context. Use the demo scan buttons instead.', 'warning');
+                status.textContent = 'Camera access is unavailable here. Try Scan QR from Photo instead.';
+                showToast('Camera access is not available in this browser or page context.', 'warning');
+                return;
+            }
+            if (typeof window.BarcodeDetector !== 'function' && typeof window.jsQR !== 'function') {
+                status.textContent = 'The QR decoder did not load. Check your internet connection or use another browser.';
+                showToast('The QR decoder is unavailable. Try again when online.', 'warning');
                 return;
             }
 
-            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-                .then(stream => {
-                    cameraStream = stream;
-                    video.srcObject = stream;
-                    video.classList.remove('hidden');
-                    placeholder.classList.add('hidden');
-                    showToast("Camera scanner active! Simulating QR detection...", "success");
-                })
-                .catch(err => {
-                    showToast("Camera access denied or unavailable. Use quick scan buttons below.", "warning");
+            status.textContent = 'Requesting rear camera access...';
+            startButton.disabled = true;
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' } },
+                    audio: false
                 });
+                video.srcObject = cameraStream;
+                await video.play();
+                video.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+                reticle.classList.remove('hidden');
+                status.textContent = 'Camera ready. Center a Locatelly QR tag in the box.';
+                cameraScanFrame = requestAnimationFrame(scanCameraFrame);
+            } catch (error) {
+                stopCameraStream();
+                const reason = error.name === 'NotAllowedError' || error.name === 'SecurityError'
+                    ? 'Allow camera access in Android app permissions and try again.'
+                    : error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError'
+                        ? 'No camera was found. Try Scan QR from Photo instead.'
+                        : error.message || 'Check camera access and try again.';
+                status.textContent = reason;
+                showToast(`Could not start the camera: ${reason}`, 'warning');
+            } finally {
+                startButton.disabled = false;
+            }
+        }
+
+        async function decodeQrFromSource(source, width, height, maxDimension) {
+            if (typeof window.BarcodeDetector === 'function') {
+                try {
+                    if (!qrBarcodeDetector) qrBarcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                    const detected = await qrBarcodeDetector.detect(source);
+                    if (detected.length) return detected[0].rawValue;
+                } catch (error) {
+                    qrBarcodeDetector = null;
+                    if (typeof window.jsQR !== 'function') throw error;
+                }
+            }
+            if (typeof window.jsQR !== 'function') {
+                throw new Error('No QR decoder is available. Check your internet connection and try again.');
+            }
+
+            const scale = Math.min(1, maxDimension / Math.max(width, height));
+            const canvas = qrScannerCanvas || (qrScannerCanvas = document.createElement('canvas'));
+            canvas.width = Math.max(1, Math.round(width * scale));
+            canvas.height = Math.max(1, Math.round(height * scale));
+            const context = canvas.getContext('2d', { willReadFrequently: true });
+            if (!context) throw new Error('Image decoding is unavailable in this browser.');
+            context.drawImage(source, 0, 0, canvas.width, canvas.height);
+            const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+            return window.jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' })?.data || '';
+        }
+
+        async function scanCameraFrame() {
+            if (!cameraStream) return;
+            const video = document.getElementById('scanner-video');
+            try {
+                if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+                    const decoded = await decodeQrFromSource(video, video.videoWidth, video.videoHeight, 720);
+                    if (decoded) {
+                        handleDecodedQr(decoded);
+                        return;
+                    }
+                }
+            } catch (error) {
+                document.getElementById('scanner-status').textContent = error.message || 'QR scanning is temporarily unavailable.';
+            }
+            if (cameraStream) cameraScanFrame = requestAnimationFrame(scanCameraFrame);
+        }
+
+        async function handleQrPhotoSelection(event) {
+            const input = event.currentTarget;
+            const file = input.files && input.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/') || file.size > 20 * 1024 * 1024) {
+                showToast('Choose an image under 20 MB.', 'warning');
+                input.value = '';
+                return;
+            }
+
+            let imageSource;
+            let objectUrl = '';
+            try {
+                if (window.createImageBitmap) {
+                    imageSource = await window.createImageBitmap(file);
+                } else {
+                    objectUrl = URL.createObjectURL(file);
+                    imageSource = new Image();
+                    imageSource.src = objectUrl;
+                    await imageSource.decode();
+                }
+                const decoded = await decodeQrFromSource(
+                    imageSource,
+                    imageSource.width || imageSource.naturalWidth,
+                    imageSource.height || imageSource.naturalHeight,
+                    1800
+                );
+                if (!decoded) throw new Error('No readable QR code was found in that image.');
+                handleDecodedQr(decoded);
+            } catch (error) {
+                showToast(error.message || 'Could not scan this photo. Try a clearer image.', 'warning');
+            } finally {
+                if (imageSource && typeof imageSource.close === 'function') imageSource.close();
+                if (objectUrl) URL.revokeObjectURL(objectUrl);
+                input.value = '';
+            }
+        }
+
+        function handleDecodedQr(value) {
+            let url;
+            try {
+                url = new URL(String(value).trim(), window.location.href);
+            } catch {
+                showToast('This QR code does not contain a valid Locatelly link.', 'warning');
+                return;
+            }
+            if (url.pathname === '/' && window.location.pathname !== '/') url.pathname = window.location.pathname;
+            const allowedPaths = new Set([window.location.pathname, '/Locatelly-prototype.html']);
+            if (url.origin !== window.location.origin || !allowedPaths.has(url.pathname) || !url.searchParams.get('scan_id')) {
+                showToast('This QR code is not a Locatelly item tag for this site.', 'info');
+                return;
+            }
+            stopCameraStream();
+            window.location.assign(url.toString());
         }
 
         async function updateEntryPermissionStatus() {
@@ -3427,10 +4241,22 @@
         }
 
         function stopCameraStream() {
+            if (cameraScanFrame) {
+                cancelAnimationFrame(cameraScanFrame);
+                cameraScanFrame = 0;
+            }
             if (cameraStream) {
                 cameraStream.getTracks().forEach(track => track.stop());
                 cameraStream = null;
             }
+            const video = document.getElementById('scanner-video');
+            if (video) {
+                video.pause();
+                video.srcObject = null;
+                video.classList.add('hidden');
+            }
+            document.getElementById('scanner-reticle')?.classList.add('hidden');
+            document.getElementById('scanner-placeholder')?.classList.remove('hidden');
         }
 
         function renderQuickScanButtons() {
@@ -4084,7 +4910,7 @@
                 return;
             }
 
-            let remotePublishMessage = 'Item saved on this device only. Configure Supabase to enable cross-phone QR reports.';
+            let remotePublishMessage = 'Cloud publishing is unavailable; this QR still opens an offline recovery page. Configure Supabase for finder reports.';
             try {
                 const response = await fetch('/api/public/items', {
                     method: 'POST',
@@ -4104,6 +4930,9 @@
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) {
                     throw new Error(result.error || 'Cloud publishing is not available.');
+                }
+                if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(result.publicId || '')) {
+                    throw new Error('The cloud service did not return a valid QR tag ID.');
                 }
                 newItem.publicId = result.publicId;
                 saveData();
@@ -4205,10 +5034,10 @@
             document.getElementById('qr-modal-item-name').textContent = item.name;
             document.getElementById('qr-modal-owner').textContent = `Property of ${item.owner}`;
             const shareStatus = document.getElementById('qr-modal-share-status');
-            shareStatus.textContent = item.publicId
+            shareStatus.textContent = hasCloudItemId(item)
                 ? 'Cross-phone reports enabled'
-                : 'Local-only QR: configure Supabase to enable reports from other phones';
-            shareStatus.className = `text-[10px] font-semibold ${item.publicId ? 'text-emerald-700' : 'text-amber-700'}`;
+                : 'Offline recovery details are in this QR; cloud reports need Supabase';
+            shareStatus.className = `text-[10px] font-semibold ${hasCloudItemId(item) ? 'text-emerald-700' : 'text-amber-700'}`;
             
             const rewardEl = document.getElementById('qr-modal-reward');
             if (item.reward) {
@@ -4225,14 +5054,14 @@
             styleQrContainer(container);
             const palette = getQrPalette();
 
-            const payload = `${window.location.origin}${window.location.pathname}?scan_id=${encodeURIComponent(getPublicItemId(item))}`;
+            const payload = getItemQrPayload(item);
             new QRCode(container, {
                 text: payload,
                 width: 150,
                 height: 150,
                 colorDark : palette.dark,
                 colorLight : palette.light,
-                correctLevel : QRCode.CorrectLevel.H
+                correctLevel : getQrCorrectionLevel(payload)
             });
             addQrCenterBadge(container);
 
@@ -4241,27 +5070,35 @@
 
         function printQRBadge() {
             if (!activeQrItem) return;
-            const item = activeQrItem;
-            const payload = `${window.location.origin}${window.location.pathname}?scan_id=${encodeURIComponent(getPublicItemId(item))}`;
-            printWithQr(`
-                <main class="mx-auto max-w-sm border-2 border-slate-900 rounded-2xl p-6 text-center">
-                    <p class="text-xs font-bold uppercase tracking-widest text-slate-500">Locatelly</p>
-                    <h1 class="text-2xl font-black mt-2">${escapeHtml(item.name)}</h1>
-                    <div id="print-qr" class="flex justify-center my-4"></div>
-                    <p class="text-sm font-bold">Property of ${escapeHtml(item.owner)}</p>
-                    ${isSafePhotoDataUrl(item.photoDataUrl) ? `<img src="${escapeHtml(item.photoDataUrl)}" alt="Photo of ${escapeHtml(item.name)}" style="max-width:100%;max-height:12rem;object-fit:contain;margin:1rem auto">` : ''}
-                    <p class="text-lg font-black mt-4">OFFLINE CONTACT DETAILS</p>
-                    <p class="text-xl font-bold">${escapeHtml(getOfflineContact(item))}</p>
-                    <p class="text-sm mt-2">${escapeHtml(getOfflineInstructions(item))}</p>
-                    <p class="text-xs text-slate-500 mt-4">Scan QR when internet is available to send a finder notice.</p>
-                </main>
-            `, payload, 150);
+            renderBadgeCanvas(activeQrItem).then(canvas => {
+                if (locatellyNativeApp) {
+                    sharePrintableCanvases('Locatelly QR badge', [canvas], `locatelly-${getPrintableItemSlug(activeQrItem)}-badge`);
+                } else {
+                    openCanvasPrintPreview([canvas], `Locatelly-${getPrintableItemSlug(activeQrItem)}-badge`, false);
+                }
+            }).catch(error => {
+                showToast(error.message || 'Could not prepare the QR badge for printing.', 'error');
+            });
+        }
+
+        function downloadQRBadge() {
+            if (!activeQrItem) return;
+            renderBadgeCanvas(activeQrItem).then(canvas => {
+                if (locatellyNativeApp) {
+                    sharePrintableCanvases('Locatelly QR badge PNG', [canvas], `locatelly-${getPrintableItemSlug(activeQrItem)}-badge`);
+                } else {
+                    downloadCanvasPng(canvas, `locatelly-${getPrintableItemSlug(activeQrItem)}-badge.png`);
+                    showToast('Badge PNG download started.', 'success');
+                }
+            }).catch(error => {
+                showToast(error.message || 'Could not export the QR badge PNG.', 'error');
+            });
         }
 
         function printLostFlyer(itemId) {
             const item = items.find(i => i.id === itemId);
             if (!item || !item.isLost) return;
-            const payload = `${window.location.origin}${window.location.pathname}?scan_id=${encodeURIComponent(getPublicItemId(item))}`;
+            const payload = getItemQrPayload(item);
             printWithQr(`
                 <main class="mx-auto max-w-2xl border-4 border-slate-900 p-10 text-center">
                     <p class="text-sm font-black uppercase tracking-[0.3em]">Locatelly • Lost Item</p>
@@ -4295,7 +5132,7 @@
                 height: size,
                 colorDark: palette.dark,
                 colorLight: palette.light,
-                correctLevel: QRCode.CorrectLevel.H
+                correctLevel: getQrCorrectionLevel(payload)
             });
             addQrCenterBadge(qr);
             window.addEventListener('afterprint', () => {
@@ -4304,6 +5141,330 @@
                 printArea.innerHTML = '';
             }, { once: true });
             window.print();
+        }
+
+        function getPrintableItemSlug(item) {
+            return String(item.name || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'item';
+        }
+
+        function getItemQrPayload(item) {
+            const url = new URL(window.location.pathname, window.location.origin);
+            url.searchParams.set('scan_id', getPublicItemId(item));
+            if (!hasCloudItemId(item)) url.searchParams.set('scan_data', encodeQrFallback(item));
+            return url.toString();
+        }
+
+        function getQrCorrectionLevel(payload) {
+            if (payload.length > 850) return QRCode.CorrectLevel.L;
+            if (payload.length > 700) return QRCode.CorrectLevel.M;
+            return QRCode.CorrectLevel.H;
+        }
+
+        function createQrCanvas(payload, size) {
+            return new Promise((resolve, reject) => {
+                if (typeof QRCode === 'undefined') {
+                    reject(new Error('The QR code library is unavailable. Check your internet connection and retry.'));
+                    return;
+                }
+                const container = document.createElement('div');
+                try {
+                    new QRCode(container, {
+                        text: payload,
+                        width: size,
+                        height: size,
+                        colorDark: getQrPalette().dark,
+                        colorLight: getQrPalette().light,
+                        correctLevel: getQrCorrectionLevel(payload)
+                    });
+                } catch (error) {
+                    reject(error);
+                    return;
+                }
+
+                const canvas = container.querySelector('canvas');
+                if (canvas) {
+                    resolve(canvas);
+                    return;
+                }
+                const image = container.querySelector('img');
+                if (!image) {
+                    reject(new Error('The QR code could not be rendered.'));
+                    return;
+                }
+                const copyImageToCanvas = () => {
+                    const output = document.createElement('canvas');
+                    output.width = size;
+                    output.height = size;
+                    const context = output.getContext('2d');
+                    if (!context) {
+                        reject(new Error('Canvas rendering is unavailable in this browser.'));
+                        return;
+                    }
+                    context.drawImage(image, 0, 0, size, size);
+                    resolve(output);
+                };
+                if (image.complete && image.naturalWidth > 0) {
+                    copyImageToCanvas();
+                } else {
+                    image.addEventListener('load', copyImageToCanvas, { once: true });
+                    image.addEventListener('error', () => reject(new Error('The QR image could not be loaded.')), { once: true });
+                }
+            });
+        }
+
+        function drawCanvasCutLine(context, x, y, width, height) {
+            context.save();
+            context.strokeStyle = '#64748b';
+            context.lineWidth = 3;
+            context.setLineDash([18, 12]);
+            context.strokeRect(x, y, width, height);
+            context.restore();
+        }
+
+        function drawCanvasText(context, value, x, y, maxWidth, lineHeight, maxLines, align = 'center') {
+            const words = String(value || '').trim().split(/\s+/).filter(Boolean);
+            if (!words.length) return y;
+            const lines = [];
+            let wordIndex = 0;
+            while (wordIndex < words.length && lines.length < maxLines) {
+                let line = words[wordIndex++];
+                while (wordIndex < words.length && context.measureText(`${line} ${words[wordIndex]}`).width <= maxWidth) {
+                    line += ` ${words[wordIndex++]}`;
+                }
+                lines.push(line);
+            }
+            if (wordIndex < words.length) {
+                let last = lines[lines.length - 1];
+                while (last && context.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+                lines[lines.length - 1] = `${last}…`;
+            }
+            context.textAlign = align;
+            context.textBaseline = 'top';
+            lines.forEach((line, index) => context.fillText(line, x, y + index * lineHeight, maxWidth));
+            return y + lines.length * lineHeight;
+        }
+
+        async function drawPrintableQr(context, item, x, y, size) {
+            const source = await createQrCanvas(getItemQrPayload(item), size);
+            const palette = getQrPalette();
+            context.fillStyle = palette.light;
+            context.fillRect(x - 20, y - 20, size + 40, size + 40);
+            context.drawImage(source, x, y, size, size);
+            context.strokeStyle = accountProfile?.customizations?.qr_frame === 'blue' ? '#2563eb' : '#1e293b';
+            context.lineWidth = accountProfile?.customizations?.qr_corner === 'soft' ? 8 : 5;
+            context.strokeRect(x - 20, y - 20, size + 40, size + 40);
+            if (accountProfile?.customizations?.qr_badge === 'star') {
+                const badgeSize = Math.round(size * 0.13);
+                context.fillStyle = palette.light;
+                context.fillRect(x + size / 2 - badgeSize / 2, y + size / 2 - badgeSize / 2, badgeSize, badgeSize);
+                context.fillStyle = palette.dark;
+                context.font = `bold ${Math.round(badgeSize * 0.85)}px Arial, sans-serif`;
+                context.textAlign = 'center';
+                context.textBaseline = 'middle';
+                context.fillText('★', x + size / 2, y + size / 2);
+            }
+        }
+
+        async function renderBadgeCanvas(item) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1275;
+            canvas.height = 1650;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Canvas rendering is unavailable in this browser.');
+
+            context.fillStyle = '#ffffff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            drawCanvasCutLine(context, 30, 30, canvas.width - 60, canvas.height - 60);
+            context.fillStyle = '#0f172a';
+            context.font = 'bold 42px Arial, sans-serif';
+            drawCanvasText(context, 'LOCATELLY  •  PROPERTY TAG', canvas.width / 2, 88, 1100, 50, 1);
+            context.font = 'bold 58px Arial, sans-serif';
+            drawCanvasText(context, item.name || 'Locatelly item', canvas.width / 2, 165, 1080, 68, 2);
+            await drawPrintableQr(context, item, (canvas.width - 600) / 2, 340, 600);
+
+            context.fillStyle = '#0f172a';
+            context.font = 'bold 38px Arial, sans-serif';
+            drawCanvasText(context, `Property of ${item.owner || 'Locatelly user'}`, canvas.width / 2, 1000, 1080, 46, 1);
+            let detailY = 1060;
+            if (item.reward) {
+                context.fillStyle = '#92400e';
+                context.font = 'bold 34px Arial, sans-serif';
+                detailY = drawCanvasText(context, `REWARD: ${item.reward}`, canvas.width / 2, detailY, 1080, 42, 2) + 10;
+            }
+            if (item.message) {
+                context.fillStyle = '#334155';
+                context.font = '28px Arial, sans-serif';
+                detailY = drawCanvasText(context, item.message, canvas.width / 2, detailY, 1080, 34, 2) + 12;
+            }
+
+            context.fillStyle = '#0f172a';
+            context.font = 'bold 30px Arial, sans-serif';
+            detailY = drawCanvasText(context, 'OFFLINE CONTACT / RETURN INSTRUCTIONS', canvas.width / 2, detailY, 1080, 38, 1) + 8;
+            context.font = 'bold 34px Arial, sans-serif';
+            detailY = drawCanvasText(context, getOfflineContact(item), canvas.width / 2, detailY, 1080, 42, 2) + 10;
+            context.fillStyle = '#334155';
+            context.font = '28px Arial, sans-serif';
+            drawCanvasText(context, getOfflineInstructions(item), canvas.width / 2, detailY, 1080, 36, 3);
+            context.font = '24px Arial, sans-serif';
+            drawCanvasText(context, 'Scan QR to send a finder notice when online.', canvas.width / 2, 1545, 1080, 30, 1);
+            return canvas;
+        }
+
+        async function renderStickerSheetPage(pageItems, pageNumber, pageCount) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 2550;
+            canvas.height = 3300;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Canvas rendering is unavailable in this browser.');
+            context.fillStyle = '#ffffff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+
+            const marginX = 90;
+            const marginY = 110;
+            const gapX = 70;
+            const gapY = 35;
+            const columns = 2;
+            const rows = 4;
+            const tileWidth = (canvas.width - marginX * 2 - gapX) / columns;
+            const tileHeight = (canvas.height - marginY * 2 - gapY * (rows - 1)) / rows;
+
+            for (let index = 0; index < pageItems.length; index += 1) {
+                const item = pageItems[index];
+                const column = index % columns;
+                const row = Math.floor(index / columns);
+                const tileX = marginX + column * (tileWidth + gapX);
+                const tileY = marginY + row * (tileHeight + gapY);
+                drawCanvasCutLine(context, tileX, tileY, tileWidth, tileHeight);
+                await drawPrintableQr(context, item, tileX + 34, tileY + (tileHeight - 390) / 2, 390);
+
+                const textX = tileX + 470;
+                const textWidth = tileWidth - 505;
+                context.fillStyle = '#0f172a';
+                context.textAlign = 'left';
+                context.font = 'bold 25px Arial, sans-serif';
+                context.fillText('LOCATELLY  •  QR TAG', textX, tileY + 45, textWidth);
+                context.font = 'bold 46px Arial, sans-serif';
+                drawCanvasText(context, item.name || 'Locatelly item', textX, tileY + 82, textWidth, 54, 2, 'left');
+                context.fillStyle = '#334155';
+                context.font = 'bold 30px Arial, sans-serif';
+                drawCanvasText(context, `Property of ${item.owner || 'Locatelly user'}`, textX, tileY + 198, textWidth, 38, 1, 'left');
+                context.fillStyle = hasCloudItemId(item) ? '#047857' : '#92400e';
+                context.font = 'bold 22px Arial, sans-serif';
+                drawCanvasText(context, hasCloudItemId(item) ? 'Cross-phone reports enabled' : 'Offline QR; reports need cloud setup', textX, tileY + 238, textWidth, 28, 1, 'left');
+                context.fillStyle = '#92400e';
+                context.font = 'bold 26px Arial, sans-serif';
+                drawCanvasText(context, item.reward ? `REWARD: ${item.reward}` : 'Scan QR to contact the owner', textX, tileY + 270, textWidth, 34, 2, 'left');
+                if (item.message) {
+                    context.fillStyle = '#334155';
+                    context.font = '22px Arial, sans-serif';
+                    drawCanvasText(context, item.message, textX, tileY + 338, textWidth, 27, 2, 'left');
+                }
+                context.fillStyle = '#0f172a';
+                context.font = 'bold 24px Arial, sans-serif';
+                context.fillText('OFFLINE CONTACT', textX, tileY + 395, textWidth);
+                context.font = 'bold 25px Arial, sans-serif';
+                drawCanvasText(context, getOfflineContact(item), textX, tileY + 427, textWidth, 31, 2, 'left');
+                context.fillStyle = '#334155';
+                context.font = '23px Arial, sans-serif';
+                drawCanvasText(context, getOfflineInstructions(item), textX, tileY + 495, textWidth, 28, 4, 'left');
+            }
+
+            context.fillStyle = '#64748b';
+            context.font = '22px Arial, sans-serif';
+            context.textAlign = 'center';
+            context.fillText(`LOCATELLY QR STICKERS  •  PAGE ${pageNumber} OF ${pageCount}`, canvas.width / 2, canvas.height - 36);
+            return canvas;
+        }
+
+        async function renderStickerSheetCanvases() {
+            const pageSize = 8;
+            const pageCount = Math.ceil(items.length / pageSize);
+            const pages = [];
+            for (let index = 0; index < pageCount; index += 1) {
+                pages.push(await renderStickerSheetPage(items.slice(index * pageSize, (index + 1) * pageSize), index + 1, pageCount));
+            }
+            return pages;
+        }
+
+        function openCanvasPrintPreview(canvases, title, fullPage) {
+            const printArea = document.getElementById('print-area');
+            const previousTitle = document.title;
+            const imageSize = fullPage ? 'width:8.5in;height:11in' : 'width:4.25in;height:5.5in';
+            printArea.innerHTML = canvases.map((canvas, index) => `
+                <section class="print-document-page">
+                    <img src="${canvas.toDataURL('image/png')}" alt="${escapeHtml(title)} page ${index + 1}" style="${imageSize}">
+                </section>
+            `).join('');
+            printArea.classList.remove('hidden');
+            document.body.classList.add('print-mode');
+            document.title = title;
+            window.addEventListener('afterprint', () => {
+                document.body.classList.remove('print-mode');
+                printArea.classList.add('hidden');
+                printArea.innerHTML = '';
+                document.title = previousTitle;
+            }, { once: true });
+            requestAnimationFrame(() => window.print());
+        }
+
+        function downloadCanvasPng(canvas, fileName) {
+            const link = document.createElement('a');
+            link.href = canvas.toDataURL('image/png');
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
+
+        function downloadCanvasPngs(canvases, fileStem) {
+            canvases.forEach((canvas, index) => {
+                const pageSuffix = canvases.length > 1 ? `-page-${index + 1}` : '';
+                downloadCanvasPng(canvas, `${fileStem}${pageSuffix}.png`);
+            });
+            showToast(canvases.length > 1 ? `Downloaded ${canvases.length} sticker sheet PNG pages.` : 'PNG downloaded.', 'success');
+        }
+
+        function sharePrintableCanvases(title, canvases, fileStem) {
+            window.parent.postMessage({
+                type: 'locatelly-native-share-images',
+                title,
+                images: canvases.map((canvas, index) => ({
+                    fileName: `${fileStem}${canvases.length > 1 ? `-page-${index + 1}` : ''}.png`,
+                    dataUrl: canvas.toDataURL('image/png')
+                }))
+            }, window.location.origin);
+        }
+
+        function printStickerSheet() {
+            if (!items.length) {
+                showToast('Add an item before printing a sticker sheet.', 'info');
+                return;
+            }
+            renderStickerSheetCanvases().then(canvases => {
+                if (locatellyNativeApp) {
+                    sharePrintableCanvases('Locatelly QR sticker sheets', canvases, 'locatelly-stickers');
+                } else {
+                    openCanvasPrintPreview(canvases, 'Locatelly-QR-stickers', true);
+                }
+            }).catch(error => {
+                showToast(error.message || 'Could not prepare the sticker sheet for printing.', 'error');
+            });
+        }
+
+        function downloadStickerSheet() {
+            if (!items.length) {
+                showToast('Add an item before downloading a sticker sheet.', 'info');
+                return;
+            }
+            renderStickerSheetCanvases().then(canvases => {
+                if (locatellyNativeApp) {
+                    sharePrintableCanvases('Locatelly QR sticker sheet PNGs', canvases, 'locatelly-stickers');
+                } else {
+                    downloadCanvasPngs(canvases, 'locatelly-stickers');
+                }
+            }).catch(error => {
+                showToast(error.message || 'Could not export the sticker sheet PNGs.', 'error');
+            });
         }
 
         function getOfflineInstructions(item) {
@@ -4331,7 +5492,7 @@
             }
 
             const item = activeQrItem;
-            const url = `${window.location.origin}${window.location.pathname}?scan_id=${encodeURIComponent(getPublicItemId(item))}`;
+            const url = getItemQrPayload(item);
             const fallback = `Locatelly: ${item.name}. ${getOfflineInstructions(item)} Owner contact: ${item.contact || 'not provided'}. Online finder page: ${url}`;
             try {
                 const writer = new window.NDEFReader();
@@ -4364,7 +5525,7 @@
                     <div>
                         <p class="font-bold text-xs text-slate-900">${escapeHtml(item.name)}</p>
                         <p class="text-[10px] text-slate-500">${escapeHtml(item.owner)}</p>
-                        <p class="text-[10px] font-semibold ${item.publicId ? 'text-emerald-700' : 'text-amber-700'}">${item.publicId ? 'Cross-phone reports enabled' : 'Local-only QR tag'}</p>
+                        <p class="text-[10px] font-semibold ${hasCloudItemId(item) ? 'text-emerald-700' : 'text-amber-700'}">${hasCloudItemId(item) ? 'Cross-phone reports enabled' : 'Offline QR; reports need cloud setup'}</p>
                         <p class="text-[10px] font-semibold text-slate-700 mt-1">Offline contact: ${escapeHtml(getOfflineContact(item))}</p>
                         <p class="text-[10px] text-slate-500">${escapeHtml(getOfflineInstructions(item))}</p>
                     </div>
@@ -4376,7 +5537,7 @@
                 items.forEach(item => {
                     const el = document.getElementById(`sheet-qr-${item.id}`);
                     if (el && el.childElementCount === 0) {
-                        const payload = `${window.location.origin}${window.location.pathname}?scan_id=${encodeURIComponent(getPublicItemId(item))}`;
+                        const payload = getItemQrPayload(item);
                         styleQrContainer(el);
                         const palette = getQrPalette();
                         new QRCode(el, {
@@ -4385,7 +5546,7 @@
                             height: 80,
                             colorDark : palette.dark,
                             colorLight : palette.light,
-                            correctLevel : QRCode.CorrectLevel.H
+                            correctLevel : getQrCorrectionLevel(payload)
                         });
                         addQrCenterBadge(el);
                     }
@@ -4439,7 +5600,9 @@
                 headerBg.className = "p-6 text-white text-center transition-colors bg-gradient-to-r from-amber-500 to-red-600 shadow-md";
                 badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ITEM REPORTED LOST`;
                 directContact.classList.remove('hidden');
-                document.getElementById('finder-phone-display').textContent = `Owner Contact: ${item.contact}`;
+                document.getElementById('finder-phone-display').textContent = item.contact
+                    ? `Owner Contact: ${item.contact}`
+                    : 'Use the contact details printed on the tag to reach the owner.';
                 document.getElementById('finder-offline-instructions').textContent = `Offline fallback: ${getOfflineInstructions(item)}`;
             } else {
                 headerBg.className = "p-6 text-white text-center transition-colors bg-gradient-to-r from-primary-600 to-accent-600 shadow-md";
@@ -4447,7 +5610,7 @@
                 directContact.classList.add('hidden');
             }
             const handoffSection = document.getElementById('handoff-confirmation');
-            handoffSection.classList.toggle('hidden', !(remoteFinderItem && remoteFinderItem.id === item.id && item.isLost));
+            handoffSection.classList.toggle('hidden', !(remoteFinderItem && !remoteFinderItem.fallbackOnly && remoteFinderItem.id === item.id && item.isLost));
             applyFinderLanguage();
         }
 
@@ -4478,6 +5641,10 @@
 
         async function handleFinderNotifySubmit(e) {
             e.preventDefault();
+            if (remoteFinderItem?.fallbackOnly) {
+                showToast('This offline QR page cannot send cloud reports. Use the printed contact details to reach the owner.', 'info');
+                return;
+            }
             const itemId = document.getElementById('finder-item-select').value;
             const item = items.find(i => i.id === itemId)
                 || (remoteFinderItem && remoteFinderItem.id === itemId ? remoteFinderItem : null);
@@ -4608,7 +5775,7 @@
             preview.classList.remove('hidden');
         }
 
-        function resizeFinderPhoto(file) {
+        function resizeFinderPhoto(file, maxDimension = 1280) {
             if (!file.type.startsWith('image/')) return Promise.reject(new Error('Choose an image file.'));
             if (file.size > 15 * 1024 * 1024) return Promise.reject(new Error('Choose an image smaller than 15 MB.'));
 
@@ -4617,7 +5784,6 @@
                 const image = new Image();
                 image.onload = async () => {
                     URL.revokeObjectURL(imageUrl);
-                    const maxDimension = 1280;
                     const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
                     const canvas = document.createElement('canvas');
                     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -5092,19 +6258,6 @@
                 toast.classList.add('opacity-0');
                 setTimeout(() => toast.remove(), 300);
             }, 4000);
-        }
-
-        function resetDemoData() {
-            localStorage.removeItem('locatelly_items');
-            localStorage.removeItem('locatelly_alerts');
-            items = [...DEFAULT_ITEMS];
-            alerts = [...DEFAULT_ALERTS];
-            saveData();
-            renderDashboard();
-            populateFinderSelect();
-            renderQuickScanButtons();
-            renderStickerSheetModal();
-            showToast("Demo data reloaded.", "info");
         }
 
         function escapeHtml(str) {

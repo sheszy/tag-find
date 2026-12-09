@@ -49,6 +49,7 @@ export default function AuthCallback() {
       } catch (error) {
         localStorage.removeItem("locatelly_google_code_verifier");
         sessionStorage.removeItem("locatelly_google_code_verifier");
+        localStorage.removeItem("locatelly_google_onboarding_pending");
         setHasError(true);
         setMessage(error instanceof Error ? error.message : "Could not finish Google sign-in.");
       }

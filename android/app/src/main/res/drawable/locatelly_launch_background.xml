@@ -3,6 +3,6 @@
     <item
         android:width="144dp"
         android:height="144dp"
-        android:drawable="@drawable/locatelly_mark"
+        android:drawable="@mipmap/ic_launcher"
         android:gravity="center" />
 </layer-list>

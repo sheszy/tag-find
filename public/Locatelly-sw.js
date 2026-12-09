@@ -8,8 +8,8 @@ self.addEventListener("push", event => {
 
   event.waitUntil(self.registration.showNotification(payload.title || "Locatelly", {
     body: payload.body || "A nearby lost item may need your help.",
-    icon: "/Locatelly.svg",
-    badge: "/Locatelly.svg",
+    icon: "/Locatelly-192.png",
+    badge: "/Locatelly-192.png",
     data: { url: payload.url || "/" },
   }));
 });
