@@ -120,3 +120,4 @@ Edit the six palette variables and Settings options in `public/Locatelly-prototy
 - [ ] The new logo appears in the rebuilt Android debug APK launcher icon and native splash screen.
 
 
+   
