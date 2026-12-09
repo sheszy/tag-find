@@ -28,9 +28,15 @@ export async function POST(request: Request) {
     }
     return NextResponse.json(row);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not claim your daily check-in.";
-    const status = error instanceof BackendNotConfiguredError ? 503
-      : error instanceof SupabaseRequestError ? error.status : 502;
+    const databaseCode = error instanceof SupabaseRequestError ? error.code : undefined;
+    const message = databaseCode === "42501"
+      ? "Supabase denied the check-in operation. Apply the daily check-in migration and verify the service-role function grant."
+      : databaseCode === "23505"
+        ? "A check-in is already recorded for this 24-hour period. Refresh your account balance."
+        : error instanceof Error ? error.message : "Could not claim your daily check-in.";
+    const status = databaseCode === "23505" ? 409
+      : error instanceof BackendNotConfiguredError ? 503
+        : error instanceof SupabaseRequestError ? error.status : 502;
     return NextResponse.json({ error: message }, { status });
   }
 }

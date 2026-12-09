@@ -186,6 +186,26 @@ export function PrototypeFrame({ src }: { src: string }) {
         return;
       }
 
+      if (event.data?.type === "locatelly-qr-scan") {
+        const scanId = event.data.scanId;
+        const scanData = event.data.scanData;
+        const language = event.data.language;
+        if (
+          typeof scanId !== "string"
+          || scanId.length < 1
+          || scanId.length > 120
+          || (scanData !== undefined && (typeof scanData !== "string" || scanData.length > 1800))
+          || (language !== undefined && (typeof language !== "string" || !/^(en|es|zh|ja|ko)$/.test(language)))
+        ) {
+          return;
+        }
+        const params = new URLSearchParams({ scan_id: scanId });
+        if (typeof scanData === "string" && scanData) params.set("scan_data", scanData);
+        if (typeof language === "string") params.set("lang", language);
+        router.push(`/?${params.toString()}`);
+        return;
+      }
+
       if (event.data?.type === "locatelly-native-share-images") {
         const postShareStatus = (status: { message?: string; error?: string }) => {
           frameRef.current?.contentWindow?.postMessage(

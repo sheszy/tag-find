@@ -1310,16 +1310,16 @@
         <button data-view-nav="partners" onclick="switchView('partners')" class="app-nav-tab"><i class="fa-solid fa-building-shield"></i><span>Desk</span></button>
     </nav>
 
-    <aside id="daily-checkin-widget" class="hidden fixed left-2 top-1/2 z-[80] flex max-w-[9rem] -translate-y-1/2 flex-col items-center gap-1 rounded-2xl border-2 border-slate-900 bg-white p-2 text-center shadow-[4px_4px_0_#111827]" aria-label="Movable daily check-in shortcut">
-        <button id="daily-checkin-drag-handle" type="button" class="w-full cursor-grab touch-none rounded-lg bg-slate-100 py-1 text-[10px] font-bold text-slate-600 active:cursor-grabbing" aria-label="Move daily check-in shortcut" title="Drag to move; use arrow keys to reposition">
-            <i class="fa-solid fa-grip" aria-hidden="true"></i> MOVE
+    <aside id="daily-checkin-widget" class="hidden fixed left-3 top-1/2 z-[80] -translate-y-1/2" aria-label="Daily check-in coin basket">
+        <button id="daily-checkin-drag-handle" type="button" class="relative grid h-[4.5rem] w-[4.5rem] cursor-grab touch-none select-none place-items-center rounded-full border-[3px] border-amber-950 bg-gradient-to-br from-amber-200 via-yellow-400 to-orange-500 text-amber-950 shadow-[0_5px_0_#713f12,0_9px_18px_rgba(15,23,42,.35)] active:cursor-grabbing" aria-label="Open daily check-in. Drag to move the coin basket." title="Tap to check in; drag to move; use arrow keys to reposition">
+            <i class="fa-solid fa-coins absolute left-2 top-1 text-lg text-yellow-100 drop-shadow-[0_1px_1px_rgba(120,53,15,.8)]" aria-hidden="true"></i>
+            <i class="fa-solid fa-coins absolute right-2 top-1.5 text-base text-amber-100 drop-shadow-[0_1px_1px_rgba(120,53,15,.8)]" aria-hidden="true"></i>
+            <i class="fa-solid fa-basket-shopping absolute bottom-2 text-[2rem] drop-shadow-[0_2px_1px_rgba(120,53,15,.6)]" aria-hidden="true"></i>
+            <span class="sr-only">Open the seven-day daily coin check-in.</span>
         </button>
-        <button type="button" onclick="openDailyCheckinBoard()" class="w-full rounded-xl bg-emerald-600 px-2 py-2 text-xs font-bold text-white hover:bg-emerald-700">
-            <i class="fa-solid fa-calendar-check mr-1" aria-hidden="true"></i> Check in
-            <span id="daily-checkin-widget-progress" class="mt-1 block text-[10px] font-semibold text-emerald-100">7-day rewards</span>
-        </button>
-        <button type="button" onclick="hideDailyCheckinWidget()" class="w-full rounded-lg py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-100" aria-label="Hide daily check-in shortcut">
-            Hide
+        <span id="daily-checkin-widget-progress" class="pointer-events-none absolute -right-2 -top-2 grid min-h-7 min-w-7 place-items-center rounded-full border-2 border-white bg-emerald-700 px-1 text-[10px] font-extrabold text-white shadow-md" aria-live="polite">D1</span>
+        <button type="button" onclick="hideDailyCheckinWidget()" class="absolute left-full top-0 ml-1 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-slate-800 text-sm font-bold text-white shadow-md hover:bg-slate-700" aria-label="Hide daily check-in shortcut" title="Hide daily check-in">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
     </aside>
 
@@ -1816,6 +1816,7 @@
         let remoteReportSyncTimer = null;
         let cameraStream = null;
         let cameraScanFrame = 0;
+        let cameraScanLastAt = 0;
         let qrBarcodeDetector = null;
         let qrScannerCanvas = null;
         let retraceArStream = null;
@@ -2910,11 +2911,20 @@
             button.disabled = !canClaim;
             button.textContent = canClaim ? `Claim Day ${nextDay} · ${rewards[nextDay - 1]} coins` : 'Check-in not ready';
             if (widgetProgress) {
-                widgetProgress.textContent = canClaim
+                const progressLabel = canClaim
                     ? `Day ${nextDay} ready`
                     : completedDays === 7
-                        ? '7 / 7 complete'
-                        : `Day ${completedDays} / 7`;
+                        ? 'All 7 days complete'
+                        : `Day ${completedDays} of 7 complete`;
+                widgetProgress.textContent = canClaim
+                    ? `D${nextDay}`
+                    : completedDays === 7
+                        ? '✓'
+                        : `D${completedDays}`;
+                widgetProgress.title = progressLabel;
+                widgetProgress.setAttribute('aria-label', progressLabel);
+                const dragHandle = document.getElementById('daily-checkin-drag-handle');
+                if (dragHandle) dragHandle.setAttribute('aria-label', `Open daily check-in. ${progressLabel}. Drag to move.`);
             }
         }
 
@@ -2969,6 +2979,7 @@
             }
 
             let drag = null;
+            let suppressClickUntil = 0;
             const savePosition = () => {
                 const rect = widget.getBoundingClientRect();
                 localStorage.setItem('locatelly_checkin_widget_position', JSON.stringify({
@@ -2987,7 +2998,13 @@
                 const rect = widget.getBoundingClientRect();
                 drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top, moved: false };
                 handle.setPointerCapture(event.pointerId);
-                event.preventDefault();
+            });
+            handle.addEventListener('click', event => {
+                if (Date.now() < suppressClickUntil) {
+                    event.preventDefault();
+                    return;
+                }
+                openDailyCheckinBoard();
             });
             handle.addEventListener('pointermove', event => {
                 if (!drag || drag.pointerId !== event.pointerId) return;
@@ -2998,7 +3015,10 @@
             });
             const finishDrag = event => {
                 if (!drag || drag.pointerId !== event.pointerId) return;
-                if (drag.moved) savePosition();
+                if (drag.moved) {
+                    savePosition();
+                    suppressClickUntil = Date.now() + 300;
+                }
                 drag = null;
             };
             handle.addEventListener('pointerup', finishDrag);
@@ -3168,14 +3188,17 @@
         async function claimDailyCheckin() {
             const button = document.getElementById('daily-checkin-claim-button');
             if (!button) return;
+            const status = document.getElementById('daily-checkin-board-status');
+            let claimErrorMessage = '';
             button.disabled = true;
+            if (status) status.textContent = 'Submitting your daily reward securely…';
             try {
                 const accessToken = await getAccountAccessToken();
                 if (!accessToken) throw new Error('Sign in to claim your daily check-in.');
-                const response = await fetch('/api/account/checkin', {
+                const response = await fetchWithTimeout('/api/account/checkin', {
                     method: 'POST',
                     headers: { Authorization: `Bearer ${accessToken}` },
-                });
+                }, 'The check-in request timed out. Your account is safe; refresh your balance before trying again.');
                 const result = await response.json().catch(() => ({}));
                 if (response.status === 409 && result.next_checkin_at) {
                     accountProfile = {
@@ -3196,20 +3219,24 @@
                 };
                 updateAccountUI();
                 showToast(`Day ${result.checkin_streak} complete: +${result.coins_awarded} coins.`, 'success');
-                try {
-                    await loadAccountProfile();
-                } catch (refreshError) {
+                void loadAccountProfile().catch(refreshError => {
                     showToast(`Check-in claimed, but your balance could not refresh: ${refreshError.message}`, 'warning');
-                }
+                });
             } catch (error) {
-                try {
-                    await loadAccountProfile();
-                } catch (refreshError) {
+                claimErrorMessage = error.message || 'Could not claim your daily check-in.';
+                showToast(claimErrorMessage, 'warning');
+                void loadAccountProfile().then(() => {
+                    if (status) {
+                        status.textContent = `Could not confirm the claim: ${claimErrorMessage} Check your balance before retrying.`;
+                    }
+                }).catch(refreshError => {
                     console.error('Unable to refresh the daily check-in status:', refreshError);
-                }
-                showToast(error.message || 'Could not claim your daily check-in.', 'warning');
+                });
             } finally {
                 renderDailyCheckinBoard();
+                if (claimErrorMessage && status) {
+                    status.textContent = `Could not confirm the claim: ${claimErrorMessage} Check your balance before retrying.`;
+                }
             }
         }
 
@@ -4321,7 +4348,8 @@
                 video.classList.remove('hidden');
                 placeholder.classList.add('hidden');
                 reticle.classList.remove('hidden');
-                status.textContent = 'Camera ready. Center a Locatelly QR tag in the box.';
+                cameraScanLastAt = 0;
+                status.textContent = 'Scanning… Hold the Locatelly QR tag steady and fill the frame.';
                 cameraScanFrame = requestAnimationFrame(scanCameraFrame);
             } catch (error) {
                 stopCameraStream();
@@ -4366,9 +4394,15 @@
         async function scanCameraFrame() {
             if (!cameraStream) return;
             const video = document.getElementById('scanner-video');
+            const now = performance.now();
+            if (now - cameraScanLastAt < 160) {
+                cameraScanFrame = requestAnimationFrame(scanCameraFrame);
+                return;
+            }
+            cameraScanLastAt = now;
             try {
                 if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-                    const decoded = await decodeQrFromSource(video, video.videoWidth, video.videoHeight, 720);
+                    const decoded = await decodeQrFromSource(video, video.videoWidth, video.videoHeight, 1200);
                     if (decoded) {
                         handleDecodedQr(decoded);
                         return;
@@ -4394,8 +4428,13 @@
             let objectUrl = '';
             try {
                 if (window.createImageBitmap) {
-                    imageSource = await window.createImageBitmap(file);
-                } else {
+                    try {
+                        imageSource = await window.createImageBitmap(file);
+                    } catch (error) {
+                        console.warn('Could not decode the selected photo as a bitmap; trying image fallback:', error);
+                    }
+                }
+                if (!imageSource) {
                     objectUrl = URL.createObjectURL(file);
                     imageSource = new Image();
                     imageSource.src = objectUrl;
@@ -4433,6 +4472,16 @@
                 return;
             }
             stopCameraStream();
+            const scanId = url.searchParams.get('scan_id');
+            if (window.parent !== window) {
+                window.parent.postMessage({
+                    type: 'locatelly-qr-scan',
+                    scanId,
+                    scanData: url.searchParams.get('scan_data') || undefined,
+                    language: url.searchParams.get('lang') || undefined,
+                }, window.location.origin);
+                return;
+            }
             window.location.assign(url.toString());
         }
 

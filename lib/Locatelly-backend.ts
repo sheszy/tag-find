@@ -13,7 +13,7 @@ export class BackendNotConfiguredError extends Error {
 }
 
 export class SupabaseRequestError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
     this.name = "SupabaseRequestError";
   }
@@ -100,19 +100,21 @@ export async function supabaseRest<T>(
   if (!response.ok) {
     const detail = await response.text();
     console.error("Supabase request failed:", response.status, detail);
+    const errorCode = /"code"\s*:\s*"([A-Z0-9]+)"/i.exec(detail)?.[1];
     if (detail.includes("rate limit exceeded")) {
-      throw new SupabaseRequestError("Too many requests. Please wait and try again later.", 429);
+      throw new SupabaseRequestError("Too many requests. Please wait and try again later.", 429, errorCode);
     }
     if (response.status === 401) {
-      throw new SupabaseRequestError("Supabase rejected the server key. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.", 503);
+      throw new SupabaseRequestError("Supabase rejected the server key. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.", 503, errorCode);
     }
     if (/"code"\s*:\s*"(?:42P01|42703|42883|PGRST202|PGRST204|PGRST205)"/.test(detail)) {
       throw new SupabaseRequestError(
         "The Supabase database schema is missing required tables, columns, or functions. Apply all SQL files in supabase/migrations in timestamp order.",
         503,
+        errorCode,
       );
     }
-    throw new SupabaseRequestError("The cloud service could not complete the request.", 502);
+    throw new SupabaseRequestError("The cloud service could not complete the request.", 502, errorCode);
   }
 
   if (response.status === 204) return undefined as T;
