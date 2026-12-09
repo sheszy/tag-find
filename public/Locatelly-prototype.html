@@ -696,8 +696,97 @@
         #view-shop .shop-item .text-slate-500,
         #view-shop .shop-item .text-slate-400 { color: var(--light-card-muted) !important; }
         #view-shop .shop-item button { color: #FFFFFF !important; }
-        .skin-neon { --pixel-green: #22d3ee; }
-        .skin-sunset { --pixel-green: #fb923c; }
+        html[data-interface-theme="neon"] {
+            --pixel-ink: #27345c !important;
+            --pixel-paper: #080b1f !important;
+            --pixel-panel: #111a36 !important;
+            --pixel-green: #22d3ee !important;
+            --pixel-accent: #a78bfa !important;
+            --pixel-page-foreground: #e0e7ff !important;
+            --light-card-ink: #eef2ff !important;
+            --light-card-muted: #b6c4df !important;
+            --pixel-shadow: 4px 4px 0 #020617 !important;
+            --interface-surface: #111a36;
+            --interface-soft: #0d1429;
+            --interface-border: #29385c;
+            --interface-text: #e0e7ff;
+            --interface-muted: #a5b4cf;
+            --interface-action: #0e7490;
+            --interface-action-hover: #155e75;
+        }
+        html[data-interface-theme="sunset"] {
+            --pixel-ink: #5a2a19 !important;
+            --pixel-paper: #2b1425 !important;
+            --pixel-panel: #fff3db !important;
+            --pixel-green: #fb923c !important;
+            --pixel-accent: #f97316 !important;
+            --pixel-page-foreground: #fff7ed !important;
+            --light-card-ink: #431407 !important;
+            --light-card-muted: #7c2d12 !important;
+            --pixel-shadow: 4px 4px 0 #160b16 !important;
+            --interface-surface: #48253a;
+            --interface-soft: #582e3f;
+            --interface-border: #875447;
+            --interface-text: #fff7ed;
+            --interface-muted: #fed7aa;
+            --interface-action: #c2410c;
+            --interface-action-hover: #9a3412;
+        }
+        html[data-interface-theme="forest"] {
+            --pixel-ink: #073b2e !important;
+            --pixel-paper: #052e26 !important;
+            --pixel-panel: #123e35 !important;
+            --pixel-green: #34d399 !important;
+            --pixel-accent: #a3e635 !important;
+            --pixel-page-foreground: #ecfdf5 !important;
+            --light-card-ink: #ecfdf5 !important;
+            --light-card-muted: #bbf7d0 !important;
+            --pixel-shadow: 4px 4px 0 #022c22 !important;
+            --interface-surface: #123e35;
+            --interface-soft: #0b342d;
+            --interface-border: #2d5a48;
+            --interface-text: #ecfdf5;
+            --interface-muted: #a7f3d0;
+            --interface-action: #047857;
+            --interface-action-hover: #065f46;
+        }
+        html[data-interface-theme="aurora"] {
+            --pixel-ink: #312e81 !important;
+            --pixel-paper: #160d35 !important;
+            --pixel-panel: #21144b !important;
+            --pixel-green: #a78bfa !important;
+            --pixel-accent: #67e8f9 !important;
+            --pixel-page-foreground: #eff6ff !important;
+            --light-card-ink: #f5f3ff !important;
+            --light-card-muted: #c4b5fd !important;
+            --pixel-shadow: 4px 4px 0 #0b0720 !important;
+            --interface-surface: #21144b;
+            --interface-soft: #1b123d;
+            --interface-border: #4c3b86;
+            --interface-text: #eff6ff;
+            --interface-muted: #c4b5fd;
+            --interface-action: #6d28d9;
+            --interface-action-hover: #5b21b6;
+        }
+        html[data-interface-theme="neon"] body { background-image: radial-gradient(circle at 15% 10%, rgba(34,211,238,.12), transparent 28rem), linear-gradient(rgba(148,163,184,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.07) 1px, transparent 1px) !important; }
+        html[data-interface-theme="sunset"] body { background-image: radial-gradient(circle at 85% 12%, rgba(251,146,60,.16), transparent 28rem), linear-gradient(135deg, rgba(255,237,213,.05) 25%, transparent 25%, transparent 75%, rgba(255,237,213,.05) 75%) !important; background-size: auto, 24px 24px !important; }
+        html[data-interface-theme="forest"] body { background-image: radial-gradient(circle at 80% 10%, rgba(163,230,53,.12), transparent 30rem), linear-gradient(rgba(167,243,208,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(167,243,208,.06) 1px, transparent 1px) !important; }
+        html[data-interface-theme="aurora"] body { background-image: radial-gradient(circle at 15% 15%, rgba(103,232,249,.13), transparent 24rem), radial-gradient(circle at 85% 80%, rgba(167,139,250,.16), transparent 28rem), linear-gradient(90deg, rgba(196,181,253,.05) 1px, transparent 1px) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) body { background-color: var(--pixel-paper) !important; color: var(--pixel-page-foreground) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) :is(.bg-white, header.bg-white, .app-mobile-tabbar, .app-menu-panel, .settings-toggle) { background-color: var(--interface-surface) !important; color: var(--interface-text) !important; border-color: var(--interface-border) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) .bg-slate-50 { background-color: var(--interface-soft) !important; color: var(--interface-text) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) .bg-slate-100 { background-color: var(--interface-surface) !important; color: var(--interface-text) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--interface-text) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--interface-muted) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) :is(.border-slate-100, .border-slate-200, .border-slate-300) { border-color: var(--interface-border) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) :is(input, select, textarea) { background-color: var(--interface-soft) !important; border-color: var(--interface-border) !important; color: var(--interface-text) !important; color-scheme: dark; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) :is(.app-nav-tab, .app-menu-link) { color: var(--interface-muted) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) :is(.app-nav-tab:hover, .app-nav-tab.is-active, .app-menu-link:hover) { background-color: var(--interface-soft) !important; color: var(--pixel-accent) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) :is(button.bg-emerald-600, button.bg-emerald-700, button.bg-emerald-800, button.bg-indigo-700, button.bg-primary-600) { background-color: var(--interface-action) !important; }
+        html[data-interface-theme]:not([data-interface-theme="default"]) :is(button.bg-emerald-600, button.bg-emerald-700, button.bg-emerald-800, button.bg-indigo-700, button.bg-primary-600):hover:not(:disabled) { background-color: var(--interface-action-hover) !important; }
+        html[data-interface-theme="sunset"] #coin-hud { background: #fed7aa; }
+        html[data-interface-theme="forest"] #coin-hud { background: #d9f99d; }
+        html[data-interface-theme="aurora"] #coin-hud { background: #cffafe; }
         @media (prefers-reduced-motion: reduce) {
             .pixel-intro, .pixel-detective, .detective-legs, .detective-glass, .pixel-intro-sparkle, .pull-refresh-indicator.is-refreshing .pixel-refresh-glass {
                 animation-duration: .01ms !important;
@@ -827,6 +916,7 @@
                             </div>
                         </div>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('shop')"><i class="fa-solid fa-store w-4 text-slate-400"></i> Cosmetic Shop</button>
+                        <button class="app-menu-link" role="menuitem" onclick="openInterfaceCustomizer()"><i class="fa-solid fa-palette w-4 text-slate-400"></i> Customize interface</button>
                         <button id="menu-daily-checkin-button" class="app-menu-link hidden" role="menuitem" onclick="showDailyCheckinBoard()"><i class="fa-solid fa-calendar-check w-4 text-slate-400"></i> Daily check-in</button>
                         <button id="menu-edit-profile-button" class="app-menu-link hidden" role="menuitem" onclick="openProfileSetupModal()"><i class="fa-solid fa-user-pen w-4 text-slate-400"></i> Edit profile</button>
                         <button class="app-menu-link" role="menuitem" onclick="switchView('settings')"><i class="fa-solid fa-sliders w-4 text-slate-400"></i> Settings</button>
@@ -1241,7 +1331,11 @@
                 <p class="pixel-label text-[10px] text-emerald-300">COIN ARCADE</p>
                 <h1 id="shop-heading" class="mt-2 text-3xl sm:text-4xl font-bold">Cosmetic Shop</h1>
                 <p class="mt-2 max-w-xl text-sm text-slate-200">Spend verified-return coins on pixel themes, dashboard styles, and QR tag cosmetics. Purchases follow your signed-in account.</p>
-                <p class="mt-4 inline-flex items-center gap-2 border-2 border-white/60 bg-white/10 px-3 py-2 text-xs font-bold"><span aria-hidden="true">●</span><span id="shop-coin-balance">0</span> COINS</p>
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                    <p class="inline-flex items-center gap-2 border-2 border-white/60 bg-white/10 px-3 py-2 text-xs font-bold"><span aria-hidden="true">●</span><span id="shop-coin-balance">0</span> COINS</p>
+                    <button type="button" onclick="openInterfaceCustomizer()" class="border-2 border-white/60 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20"><i class="fa-solid fa-palette mr-2" aria-hidden="true"></i>Customize interface</button>
+                    <button type="button" onclick="showDailyCheckinBoard()" class="border-2 border-white/60 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20"><i class="fa-solid fa-basket-shopping mr-2" aria-hidden="true"></i>Daily check-in</button>
+                </div>
             </div>
             <article class="border-4 border-slate-900 bg-white p-5 text-slate-900 shadow-[6px_6px_0_#111827]">
                 <p class="pixel-label text-[9px] text-indigo-700">LOCATELLY MEMBERSHIP</p>
@@ -1363,6 +1457,25 @@
                 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <button type="button" onclick="closeModal('modal-daily-checkin-board')" class="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Close</button>
                     <button id="daily-checkin-claim-button" type="button" onclick="claimDailyCheckin()" class="rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-400">Claim daily reward</button>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <div id="modal-interface-customizer" class="modal-overlay hidden fixed inset-0 z-[110] grid place-items-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-labelledby="interface-customizer-heading">
+        <article class="w-full max-w-2xl overflow-hidden rounded-2xl border-2 border-slate-900 bg-white shadow-[6px_6px_0_#111827]">
+            <header class="flex items-start justify-between gap-3 bg-indigo-950 p-5 text-white">
+                <div>
+                    <p class="pixel-label text-[9px] text-indigo-200">YOUR LOCATELLY LOOK</p>
+                    <h2 id="interface-customizer-heading" class="mt-1 text-2xl font-bold">Interface Customizer</h2>
+                    <p class="mt-1 text-xs text-indigo-100">Equip an unlocked theme to restyle the app's menus, cards, buttons, and panels.</p>
+                </div>
+                <button type="button" onclick="closeModal('modal-interface-customizer')" class="grid h-9 w-9 place-items-center rounded-lg bg-white/15 text-xl hover:bg-white/25" aria-label="Close interface customizer">×</button>
+            </header>
+            <div class="space-y-4 p-5">
+                <div id="interface-customizer-options" class="grid gap-3 sm:grid-cols-2" aria-live="polite"></div>
+                <div class="flex flex-wrap justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-interface-customizer')" class="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Close</button>
                 </div>
             </div>
         </article>
@@ -1829,8 +1942,10 @@
         const DEFAULT_THEME_COLORS = { background: '#00008B', accent: '#60A5FA' };
         let themeColors = loadCustomColors();
         const SHOP_CATALOG = [
-            { id: 'theme-neon', category: 'theme', value: 'neon', name: 'Neon Grid', description: 'Cool cyan arcade colors.', cost: 120, icon: 'fa-bolt' },
-            { id: 'theme-sunset', category: 'theme', value: 'sunset', name: 'Sunset Quest', description: 'Warm orange and cream palette.', cost: 120, icon: 'fa-sun' },
+            { id: 'theme-neon', category: 'theme', value: 'neon', name: 'Neon Grid', description: 'A complete midnight arcade interface with glowing cyan accents.', cost: 120, icon: 'fa-bolt', preview: ['#080b1f', '#22d3ee'] },
+            { id: 'theme-sunset', category: 'theme', value: 'sunset', name: 'Sunset Quest', description: 'A complete warm dusk interface with ember-orange controls.', cost: 120, icon: 'fa-sun', preview: ['#2b1425', '#fb923c'] },
+            { id: 'theme-forest', category: 'theme', value: 'forest', name: 'Forest Trail', description: 'A complete forest-green interface with fresh leaf accents.', cost: 160, icon: 'fa-leaf', preview: ['#052e26', '#a3e635'] },
+            { id: 'theme-aurora', category: 'theme', value: 'aurora', name: 'Aurora Night', description: 'A complete deep-space interface with northern-light colors.', cost: 180, icon: 'fa-moon', preview: ['#160d35', '#67e8f9'] },
             { id: 'pattern-checker', category: 'wallpaper', value: 'checker', name: 'Pixel Checker', description: 'A subtle tiled background pattern.', cost: 80, icon: 'fa-chess-board' },
             { id: 'cards-flat', category: 'card_style', value: 'flat', name: 'Flat Cards', description: 'A clean dashboard without card shadows.', cost: 60, icon: 'fa-clone' },
             { id: 'qr-frame-blue', category: 'qr_frame', value: 'blue', name: 'Blue Tag Frame', description: 'A bold blue frame for your QR tags.', cost: 75, icon: 'fa-border-all' },
@@ -2376,6 +2491,7 @@
             membershipStatusResolved = true;
             localStorage.removeItem('locatelly_account_session');
             closeModal('modal-profile-setup');
+            closeModal('modal-interface-customizer');
             updateAccountUI();
             applyAccountCustomizations();
             renderShop();
@@ -2403,6 +2519,7 @@
             if (handoffSignInButton) handoffSignInButton.classList.toggle('hidden', signedIn);
             syncPersonalDetailsControls();
             renderDailyCheckinWidget();
+            renderInterfaceCustomizer();
             renderMembership();
         }
 
@@ -2754,10 +2871,13 @@
 
         function applyAccountCustomizations() {
             const root = document.body;
-            root.classList.remove('skin-neon', 'skin-sunset', 'pattern-checker', 'card-flat');
+            root.classList.remove('skin-neon', 'skin-sunset', 'skin-forest', 'skin-aurora', 'pattern-checker', 'card-flat');
             const customizations = accountProfile?.customizations || {};
-            if (customizations.theme === 'neon' || customizations.theme === 'sunset') {
-                root.classList.add(`skin-${customizations.theme}`);
+            const interfaceThemes = ['neon', 'sunset', 'forest', 'aurora'];
+            const interfaceTheme = interfaceThemes.includes(customizations.theme) ? customizations.theme : 'default';
+            document.documentElement.dataset.interfaceTheme = interfaceTheme;
+            if (interfaceTheme !== 'default') {
+                root.classList.add(`skin-${interfaceTheme}`);
             }
             if (customizations.wallpaper === 'checker') root.classList.add('pattern-checker');
             if (customizations.card_style === 'flat') root.classList.add('card-flat');
@@ -2784,6 +2904,59 @@
                 </article>`;
             }).join('');
             renderMembership();
+        }
+
+        function renderInterfaceCustomizer() {
+            const container = document.getElementById('interface-customizer-options');
+            if (!container) return;
+            if (!accountSession || !accountProfile) {
+                container.innerHTML = `<p class="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">${accountSession ? 'Loading your unlocked interface themes…' : 'Sign in to view and equip your account’s interface themes.'}</p>`;
+                return;
+            }
+
+            const themes = SHOP_CATALOG.filter(item => item.category === 'theme');
+            const unlockedThemes = themes.filter(item => (accountProfile.unlocked_items || []).includes(item.id));
+            const activeTheme = accountProfile.customizations?.theme;
+            const activeItem = themes.find(item => item.value === activeTheme);
+            const currentTheme = activeItem
+                ? `<div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 border-2 border-indigo-200 bg-indigo-50 p-3"><p class="text-xs font-semibold text-indigo-950">${activeItem.name} is currently equipped.</p><button type="button" onclick="resetInterfaceTheme()" class="border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-100">Restore default interface</button></div>`
+                : `<p class="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">Default Locatelly interface is currently active.</p>`;
+            if (!unlockedThemes.length) {
+                container.innerHTML = `${currentTheme}<p class="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Unlock an interface theme in the Cosmetic Shop to change the app’s menus, cards, buttons, and panels.</p>`;
+                return;
+            }
+
+            const cards = unlockedThemes.map(item => {
+                const equipped = activeTheme === item.value;
+                const colors = item.preview || ['#1e293b', '#a5b4fc'];
+                return `<article class="border-2 border-slate-200 bg-white p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div><h3 class="font-bold text-slate-900">${item.name}</h3><p class="mt-1 text-xs text-slate-600">${item.description}</p></div>
+                        <span class="flex shrink-0 gap-1" aria-label="Theme preview"><span class="h-6 w-6 border border-slate-400" style="background:${colors[0]}"></span><span class="h-6 w-6 border border-slate-400" style="background:${colors[1]}"></span></span>
+                    </div>
+                    <button type="button" ${equipped ? 'disabled' : ''} onclick="equipCosmetic('${item.id}')" class="mt-4 w-full bg-indigo-700 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-60">${equipped ? 'Currently equipped' : `Equip ${item.name}`}</button>
+                </article>`;
+            }).join('');
+            container.innerHTML = `${currentTheme}${cards}`;
+        }
+
+        async function openInterfaceCustomizer() {
+            closeAppMenu();
+            if (!accountSession) {
+                showToast('Sign in to customize and save your interface.', 'info');
+                switchView('settings');
+                return;
+            }
+            if (!accountProfile) {
+                try {
+                    await loadAccountProfile();
+                } catch (error) {
+                    showToast(error.message || 'Could not load your interface themes.', 'warning');
+                    return;
+                }
+            }
+            renderInterfaceCustomizer();
+            openModal('modal-interface-customizer');
         }
 
         async function updateCosmetic(action, cosmeticId) {
@@ -2822,10 +2995,33 @@
 
         async function equipCosmetic(cosmeticId) {
             try {
-                await updateCosmetic('equip', cosmeticId);
+                const result = await updateCosmetic('equip', cosmeticId);
+                if (!result) return;
                 showToast('Cosmetic equipped.', 'success');
+                renderInterfaceCustomizer();
             } catch (error) {
                 showToast(error.message || 'Could not equip this cosmetic.', 'warning');
+            }
+        }
+
+        async function resetInterfaceTheme() {
+            try {
+                const accessToken = await getAccountAccessToken();
+                if (!accessToken) throw new Error('Sign in to change your interface.');
+                const response = await fetch('/api/account/profile', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+                    body: JSON.stringify({ action: 'reset_theme' })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.profile) throw new Error(result.error || 'Could not restore the default interface.');
+                accountProfile = { ...accountProfile, ...result.profile };
+                updateAccountUI();
+                applyAccountCustomizations();
+                renderShop();
+                showToast('Default Locatelly interface restored.', 'success');
+            } catch (error) {
+                showToast(error.message || 'Could not restore the default interface.', 'warning');
             }
         }
 
@@ -2932,9 +3128,8 @@
             const widget = document.getElementById('daily-checkin-widget');
             const menuButton = document.getElementById('menu-daily-checkin-button');
             if (!widget) return;
-            const dashboardIsVisible = !document.getElementById('view-dashboard')?.classList.contains('hidden');
             const hiddenByUser = localStorage.getItem('locatelly_checkin_widget_hidden') === 'true';
-            widget.classList.toggle('hidden', !accountSession || !dashboardIsVisible || hiddenByUser);
+            widget.classList.toggle('hidden', !accountSession || hiddenByUser);
             if (menuButton) menuButton.classList.toggle('hidden', !accountSession);
             renderDailyCheckinBoard();
         }

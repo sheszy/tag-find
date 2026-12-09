@@ -189,6 +189,23 @@ export async function PATCH(request: Request) {
     }
   }
 
+  if (body.action === "reset_theme") {
+    try {
+      const user = await requireSupabaseUser(request);
+      const rows = await supabaseRest<Array<{ customizations: Record<string, string> }>>(
+        "rpc/reset_tag_interface_theme",
+        {
+          method: "POST",
+          body: JSON.stringify({ p_user_id: user.id }),
+        },
+      );
+      if (!rows[0]) throw new Error("Your Locatelly profile could not be updated.");
+      return NextResponse.json({ profile: { customizations: rows[0].customizations } });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
+
   if (
     !["purchase", "equip"].includes(String(body.action)) ||
     typeof body.cosmeticId !== "string" ||
