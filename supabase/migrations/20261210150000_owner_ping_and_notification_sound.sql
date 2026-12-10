@@ -1,0 +1,360 @@
+do $$
+declare
+  has_note boolean;
+  has_notes boolean;
+begin
+  select exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'finder_reports' and column_name = 'note'
+  ) into has_note;
+  select exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'finder_reports' and column_name = 'notes'
+  ) into has_notes;
+
+  if has_notes and not has_note then
+    alter table public.finder_reports rename column notes to note;
+  end if;
+end;
+$$;
+
+alter table public.finder_reports
+  add column if not exists note text not null default '',
+  add column if not exists coords text not null default '',
+  add column if not exists photo_data_url text not null default '',
+  add column if not exists claim_session_id uuid
+    references public.tag_claim_sessions(id) on delete set null,
+  add column if not exists ping_count integer not null default 0,
+  add column if not exists last_pinged_at timestamptz;
+
+alter table public.legacy_pending_reports
+  add column if not exists ping_count integer not null default 0,
+  add column if not exists last_pinged_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.finder_reports'::regclass
+      and conname = 'finder_reports_ping_count_check'
+  ) then
+    alter table public.finder_reports
+      add constraint finder_reports_ping_count_check check (ping_count >= 0);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.legacy_pending_reports'::regclass
+      and conname = 'legacy_pending_reports_ping_count_check'
+  ) then
+    alter table public.legacy_pending_reports
+      add constraint legacy_pending_reports_ping_count_check check (ping_count >= 0);
+  end if;
+end;
+$$;
+
+alter table public.tag_profiles
+  add column if not exists ping_sound text not null default 'classic-radar';
+
+alter table public.tag_profiles
+  drop constraint if exists tag_profiles_ping_sound_check;
+alter table public.tag_profiles
+  add constraint tag_profiles_ping_sound_check
+  check (ping_sound in ('classic-radar', 'arcade-8bit', 'urgent-double', 'soft-bell', 'silent', 'custom'));
+
+alter table public.finder_reports enable row level security;
+alter table public.legacy_pending_reports enable row level security;
+revoke all on public.finder_reports, public.legacy_pending_reports from anon, authenticated;
+grant select, insert, update, delete on public.finder_reports, public.legacy_pending_reports to service_role;
+grant select, insert, update, delete on public.tag_profiles to service_role;
+
+drop function if exists public.submit_pending_legacy_finder_report(text, text, text, text, boolean, text, text, text, text, uuid, text);
+drop function if exists public.submit_finder_report(uuid, text, text, text, text, uuid, text);
+
+create function public.submit_finder_report(
+  p_item_id uuid,
+  p_notes text,
+  p_coords text,
+  p_photo_data_url text,
+  p_ip_hash text,
+  p_finder_user_id uuid default null,
+  p_finder_token_hash text default null,
+  p_is_ping boolean default false
+)
+returns setof public.finder_reports
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_count integer;
+  v_claim_session_id uuid;
+begin
+  if p_notes is null or char_length(trim(p_notes)) < 2 or char_length(p_notes) > 1000
+    or char_length(coalesce(p_coords, '')) > 64
+    or p_photo_data_url is null or char_length(p_photo_data_url) > 600000
+    or p_ip_hash is null or char_length(p_ip_hash) <> 64
+    or p_finder_token_hash is null or char_length(p_finder_token_hash) <> 64 then
+    raise exception 'invalid finder report';
+  end if;
+
+  if p_finder_user_id is not null and not exists (
+    select 1 from auth.users where id = p_finder_user_id
+  ) then
+    raise exception 'invalid finder account';
+  end if;
+
+  delete from public.public_api_rate_limits
+    where window_start < date_trunc('hour', now()) - interval '1 day';
+
+  insert into public.public_api_rate_limits (ip_hash, window_start, report_count)
+  values (p_ip_hash, date_trunc('hour', now()), 1)
+  on conflict (ip_hash, window_start)
+  do update set report_count = public.public_api_rate_limits.report_count + 1
+  returning report_count into v_count;
+
+  if v_count > 10 then
+    raise exception 'finder report rate limit exceeded';
+  end if;
+
+  perform 1 from public.tag_items where id = p_item_id for update;
+  if not found then
+    raise exception 'item not found';
+  end if;
+
+  insert into public.tag_claim_sessions (item_id, finder_user_id, finder_token_hash)
+  values (p_item_id, p_finder_user_id, p_finder_token_hash)
+  returning id into v_claim_session_id;
+
+  return query
+    insert into public.finder_reports (
+      item_id, note, coords, photo_data_url, claim_session_id, ping_count, last_pinged_at
+    )
+    values (
+      p_item_id,
+      trim(p_notes),
+      coalesce(trim(p_coords), ''),
+      coalesce(p_photo_data_url, ''),
+      v_claim_session_id,
+      case when p_is_ping then 1 else 0 end,
+      case when p_is_ping then now() else null end
+    )
+    returning *;
+end;
+$$;
+
+create function public.submit_pending_legacy_finder_report(
+  p_legacy_id text,
+  p_name text,
+  p_category text,
+  p_owner_name text,
+  p_is_lost boolean,
+  p_notes text,
+  p_coords text,
+  p_photo_data_url text,
+  p_ip_hash text,
+  p_finder_user_id uuid,
+  p_finder_token_hash text,
+  p_is_ping boolean default false
+)
+returns table (
+  id uuid,
+  item_id uuid,
+  notes text,
+  coords text,
+  photo_data_url text,
+  claim_session_id uuid,
+  created_at timestamptz,
+  ping_count integer,
+  last_pinged_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_item_id uuid;
+  v_count integer;
+begin
+  if p_legacy_id is null or p_legacy_id !~ '^[a-zA-Z0-9._-]{1,120}$'
+    or p_name is null or char_length(trim(p_name)) not between 1 and 120
+    or p_category is null or char_length(p_category) > 60
+    or p_owner_name is null or char_length(trim(p_owner_name)) not between 1 and 120
+    or p_notes is null or char_length(trim(p_notes)) not between 2 and 1000
+    or char_length(coalesce(p_coords, '')) > 64
+    or p_photo_data_url is null or char_length(p_photo_data_url) > 600000
+    or p_ip_hash is null or char_length(p_ip_hash) <> 64
+    or p_finder_token_hash is null or char_length(p_finder_token_hash) <> 64 then
+    raise exception 'invalid legacy finder report';
+  end if;
+
+  if p_finder_user_id is not null and not exists (
+    select 1 from auth.users where auth.users.id = p_finder_user_id
+  ) then
+    raise exception 'invalid finder account';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_legacy_id, 0));
+  select tag_items.id into v_item_id
+    from public.tag_items
+    where tag_items.legacy_id = p_legacy_id
+    for update;
+  if found then
+    return query
+      select report.id, report.item_id, report.note, report.coords,
+        report.photo_data_url, report.claim_session_id, report.created_at,
+        report.ping_count, report.last_pinged_at
+      from public.submit_finder_report(
+        v_item_id, p_notes, p_coords, p_photo_data_url, p_ip_hash,
+        p_finder_user_id, p_finder_token_hash, p_is_ping
+      ) as report;
+    return;
+  end if;
+
+  delete from public.public_api_rate_limits
+    where window_start < date_trunc('hour', now()) - interval '1 day';
+  insert into public.public_api_rate_limits (ip_hash, window_start, report_count)
+  values (p_ip_hash, date_trunc('hour', now()), 1)
+  on conflict (ip_hash, window_start)
+  do update set report_count = public.public_api_rate_limits.report_count + 1
+  returning report_count into v_count;
+  if v_count > 10 then
+    raise exception 'finder report rate limit exceeded';
+  end if;
+
+  insert into public.legacy_pending_items (legacy_id, name, category, owner_name, is_lost)
+  values (p_legacy_id, trim(p_name), p_category, trim(p_owner_name), p_is_lost)
+  on conflict (legacy_id) do update
+    set name = excluded.name, category = excluded.category,
+        owner_name = excluded.owner_name, is_lost = excluded.is_lost
+  returning legacy_pending_items.id into v_item_id;
+
+  return query
+    insert into public.legacy_pending_reports (
+      legacy_item_id, notes, coords, photo_data_url, finder_user_id, finder_token_hash,
+      ping_count, last_pinged_at
+    )
+    values (
+      v_item_id, trim(p_notes), coalesce(trim(p_coords), ''),
+      p_photo_data_url, p_finder_user_id, p_finder_token_hash,
+      case when p_is_ping then 1 else 0 end,
+      case when p_is_ping then now() else null end
+    )
+    returning legacy_pending_reports.id, legacy_pending_reports.legacy_item_id,
+      legacy_pending_reports.notes, legacy_pending_reports.coords,
+      legacy_pending_reports.photo_data_url, legacy_pending_reports.claim_session_id,
+      legacy_pending_reports.created_at, legacy_pending_reports.ping_count,
+      legacy_pending_reports.last_pinged_at;
+end;
+$$;
+
+create or replace function public.register_legacy_tag(
+  p_legacy_id text,
+  p_owner_token_hash text,
+  p_name text,
+  p_category text,
+  p_owner_name text,
+  p_contact text,
+  p_reward text,
+  p_message text,
+  p_offline_instructions text,
+  p_is_lost boolean
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_item_id uuid;
+  v_existing_hash text;
+  v_pending_report public.legacy_pending_reports%rowtype;
+begin
+  if p_legacy_id is null or p_legacy_id !~ '^[a-zA-Z0-9._-]{1,120}$'
+    or p_owner_token_hash is null or p_owner_token_hash !~ '^[a-f0-9]{64}$'
+    or p_name is null or char_length(trim(p_name)) not between 1 and 120
+    or p_category is null or char_length(p_category) > 60
+    or p_owner_name is null or char_length(trim(p_owner_name)) not between 1 and 120
+    or char_length(coalesce(p_contact, '')) > 240 or char_length(coalesce(p_reward, '')) > 120
+    or char_length(coalesce(p_message, '')) > 500
+    or char_length(coalesce(p_offline_instructions, '')) > 240 then
+    raise exception 'invalid legacy tag';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_legacy_id, 0));
+  select tag_items.id, tag_items.owner_token_hash
+    into v_item_id, v_existing_hash
+    from public.tag_items
+    where tag_items.legacy_id = p_legacy_id
+    for update;
+  if found then
+    if v_existing_hash <> p_owner_token_hash then
+      raise exception 'owner authorization failed';
+    end if;
+    update public.tag_items set
+      name = trim(p_name), category = p_category, owner_name = trim(p_owner_name),
+      contact = p_contact, reward = p_reward, message = p_message,
+      offline_instructions = p_offline_instructions, is_lost = p_is_lost
+      where id = v_item_id;
+    return v_item_id;
+  end if;
+
+  select legacy_pending_items.id into v_item_id
+    from public.legacy_pending_items
+    where legacy_pending_items.legacy_id = p_legacy_id
+    for update;
+  if not found then
+    v_item_id := gen_random_uuid();
+  end if;
+
+  insert into public.tag_items (
+    id, legacy_id, owner_token_hash, name, category, owner_name, contact,
+    reward, message, offline_instructions, is_lost
+  )
+  values (
+    v_item_id, p_legacy_id, p_owner_token_hash, trim(p_name), p_category,
+    trim(p_owner_name), p_contact, p_reward, p_message, p_offline_instructions, p_is_lost
+  );
+
+  for v_pending_report in
+    select * from public.legacy_pending_reports
+    where legacy_item_id = v_item_id
+    order by created_at
+  loop
+    insert into public.tag_claim_sessions (id, item_id, finder_user_id, finder_token_hash)
+    values (
+      v_pending_report.claim_session_id, v_item_id,
+      v_pending_report.finder_user_id, v_pending_report.finder_token_hash
+    );
+    insert into public.finder_reports (
+      id, item_id, note, coords, photo_data_url, claim_session_id,
+      created_at, ping_count, last_pinged_at
+    )
+    values (
+      v_pending_report.id, v_item_id, v_pending_report.notes, v_pending_report.coords,
+      v_pending_report.photo_data_url, v_pending_report.claim_session_id,
+      v_pending_report.created_at, v_pending_report.ping_count, v_pending_report.last_pinged_at
+    );
+    insert into public.messages (id, claim_session_id, sender_user_id, sender_role, body, created_at)
+    select pending_message.id, pending_message.claim_session_id, null,
+      pending_message.sender_role, pending_message.body, pending_message.created_at
+      from public.legacy_pending_messages as pending_message
+      where pending_message.claim_session_id = v_pending_report.claim_session_id;
+  end loop;
+
+  delete from public.legacy_pending_items where id = v_item_id;
+  return v_item_id;
+end;
+$$;
+
+revoke all on function public.submit_finder_report(uuid, text, text, text, text, uuid, text, boolean)
+  from public, anon, authenticated;
+grant execute on function public.submit_finder_report(uuid, text, text, text, text, uuid, text, boolean)
+  to service_role;
+revoke all on function public.submit_pending_legacy_finder_report(text, text, text, text, boolean, text, text, text, text, uuid, text, boolean)
+  from public, anon, authenticated;
+grant execute on function public.submit_pending_legacy_finder_report(text, text, text, text, boolean, text, text, text, text, uuid, text, boolean)
+  to service_role;
+revoke all on function public.register_legacy_tag(text, text, text, text, text, text, text, text, text, boolean)
+  from public, anon, authenticated;
+grant execute on function public.register_legacy_tag(text, text, text, text, text, text, text, text, text, boolean)
+  to service_role;

@@ -1179,6 +1179,7 @@
 
                     <!-- Form to Notify Owner -->
                     <form id="finder-form" onsubmit="handleFinderNotifySubmit(event)" class="space-y-4">
+                        <input id="finder-is-ping" type="hidden" value="false">
                         <h3 class="font-bold text-slate-900 border-b pb-2 flex items-center justify-between text-base">
                             <span><i class="fa-solid fa-paper-plane text-primary-600 mr-2"></i>Send Anonymous Notice to Owner</span>
                         </h3>
@@ -1321,6 +1322,62 @@
                         <span><span class="block text-sm font-semibold text-slate-800">Reduce animations</span><span class="mt-1 block text-xs text-slate-500">Minimize interface motion. Your device's reduced-motion preference is also respected.</span></span>
                         <input id="setting-reduced-motion" type="checkbox" onchange="updateAppSetting('reducedMotion', this.checked)" aria-label="Reduce animations">
                     </label>
+                </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+                <h2 class="font-bold text-slate-900">Finder Ping Sound</h2>
+                <p class="mt-1 mb-4 text-xs leading-relaxed text-slate-500">Choose the sound played when a new finder report or ping arrives. Your choice is saved on this device; signed-in owners also sync the selection to their profile.</p>
+                <div class="space-y-2">
+                    <div class="settings-toggle">
+                        <label class="flex flex-1 items-center gap-3 text-sm font-semibold text-slate-800">
+                            <input type="radio" name="setting-ping-sound" value="classic-radar" onchange="setPingSound(this.value)" class="accent-emerald-600">
+                            <span>Classic Radar Ping</span>
+                        </label>
+                        <button type="button" onclick="previewPingSound('classic-radar')" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Preview / Test Sound</button>
+                    </div>
+                    <div class="settings-toggle">
+                        <label class="flex flex-1 items-center gap-3 text-sm font-semibold text-slate-800">
+                            <input type="radio" name="setting-ping-sound" value="arcade-8bit" onchange="setPingSound(this.value)" class="accent-emerald-600">
+                            <span>8-Bit Arcade Alert</span>
+                        </label>
+                        <button type="button" onclick="previewPingSound('arcade-8bit')" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Preview / Test Sound</button>
+                    </div>
+                    <div class="settings-toggle">
+                        <label class="flex flex-1 items-center gap-3 text-sm font-semibold text-slate-800">
+                            <input type="radio" name="setting-ping-sound" value="urgent-double" onchange="setPingSound(this.value)" class="accent-emerald-600">
+                            <span>Urgent Double Chime</span>
+                        </label>
+                        <button type="button" onclick="previewPingSound('urgent-double')" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Preview / Test Sound</button>
+                    </div>
+                    <div class="settings-toggle">
+                        <label class="flex flex-1 items-center gap-3 text-sm font-semibold text-slate-800">
+                            <input type="radio" name="setting-ping-sound" value="soft-bell" onchange="setPingSound(this.value)" class="accent-emerald-600">
+                            <span>Soft Bell</span>
+                        </label>
+                        <button type="button" onclick="previewPingSound('soft-bell')" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Preview / Test Sound</button>
+                    </div>
+                    <div class="settings-toggle">
+                        <label class="flex flex-1 items-center gap-3 text-sm font-semibold text-slate-800">
+                            <input type="radio" name="setting-ping-sound" value="silent" onchange="setPingSound(this.value)" class="accent-emerald-600">
+                            <span>Silent (Visual Alert Only)</span>
+                        </label>
+                        <button type="button" onclick="previewPingSound('silent')" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Test Visual Alert</button>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <label class="flex items-center gap-3 text-sm font-semibold text-slate-800">
+                                <input type="radio" name="setting-ping-sound" value="custom" onchange="setPingSound(this.value)" class="accent-emerald-600">
+                                <span>Custom Uploaded Sound</span>
+                            </label>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="document.getElementById('setting-ping-sound-file').click()" class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">Upload Custom Sound</button>
+                                <button type="button" onclick="previewPingSound('custom')" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Preview</button>
+                            </div>
+                        </div>
+                        <input id="setting-ping-sound-file" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/mpeg,audio/wav,audio/ogg,audio/mp4" class="hidden" onchange="handlePingSoundUpload(this)">
+                        <p id="finder-ping-sound-status" class="mt-2 text-[11px] text-slate-500" aria-live="polite">Built-in sounds work offline. Custom audio is stored locally in this browser (maximum 2 MB).</p>
+                    </div>
                 </div>
             </div>
 
@@ -1978,7 +2035,8 @@
         let retraceCurrentMarker = null;
         let retraceHeading = null;
         let retraceOrientationHandler = null;
-        const DEFAULT_APP_SETTINGS = { compact: false, reducedMotion: false, theme: 'system' };
+        const PING_SOUND_IDS = new Set(['classic-radar', 'arcade-8bit', 'urgent-double', 'soft-bell', 'silent', 'custom']);
+        const DEFAULT_APP_SETTINGS = { compact: false, reducedMotion: false, theme: 'system', pingSound: 'classic-radar' };
         let appSettings = loadAppSettings();
         const DEFAULT_THEME_COLORS = { background: '#00008B', accent: '#60A5FA' };
         let themeColors = loadCustomColors();
@@ -2232,10 +2290,212 @@
                 const savedSettings = localStorage.getItem('locatelly_settings');
                 const settings = savedSettings ? { ...DEFAULT_APP_SETTINGS, ...JSON.parse(savedSettings) } : { ...DEFAULT_APP_SETTINGS };
                 if (!['system', 'light', 'dark'].includes(settings.theme)) settings.theme = 'system';
+                if (!PING_SOUND_IDS.has(settings.pingSound)) settings.pingSound = DEFAULT_APP_SETTINGS.pingSound;
                 return settings;
             } catch (error) {
                 console.error('Unable to load saved Locatelly settings:', error);
                 return { ...DEFAULT_APP_SETTINGS };
+            }
+        }
+
+        function openPingSoundDatabase() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('Custom sounds are not supported by this browser.'));
+                    return;
+                }
+                const request = window.indexedDB.open('locatelly-ping-sounds', 1);
+                request.onupgradeneeded = () => {
+                    if (!request.result.objectStoreNames.contains('sounds')) {
+                        request.result.createObjectStore('sounds');
+                    }
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error || new Error('Could not open local sound storage.'));
+            });
+        }
+
+        async function saveCustomPingSound(file) {
+            const database = await openPingSoundDatabase();
+            return new Promise((resolve, reject) => {
+                const transaction = database.transaction('sounds', 'readwrite');
+                transaction.objectStore('sounds').put({ blob: file, name: file.name }, 'custom');
+                transaction.oncomplete = () => {
+                    database.close();
+                    resolve();
+                };
+                transaction.onerror = () => {
+                    database.close();
+                    reject(transaction.error || new Error('Could not save this sound on the device.'));
+                };
+                transaction.onabort = () => {
+                    database.close();
+                    reject(transaction.error || new Error('Saving this sound was cancelled.'));
+                };
+            });
+        }
+
+        async function loadCustomPingSound() {
+            const database = await openPingSoundDatabase();
+            return new Promise((resolve, reject) => {
+                const transaction = database.transaction('sounds', 'readonly');
+                const request = transaction.objectStore('sounds').get('custom');
+                request.onsuccess = () => {
+                    database.close();
+                    resolve(request.result || null);
+                };
+                request.onerror = () => {
+                    database.close();
+                    reject(request.error || new Error('Could not read the saved custom sound.'));
+                };
+            });
+        }
+
+        async function handlePingSoundUpload(input) {
+            const status = document.getElementById('finder-ping-sound-status');
+            const file = input.files && input.files[0];
+            if (!file) return;
+            const extension = file.name.split('.').pop().toLowerCase();
+            if (!['mp3', 'wav', 'ogg', 'm4a'].includes(extension) || file.size > 2 * 1024 * 1024) {
+                status.textContent = 'Choose an MP3, WAV, OGG, or M4A sound smaller than 2 MB.';
+                input.value = '';
+                return;
+            }
+            try {
+                await saveCustomPingSound(file);
+                status.textContent = `Saved "${file.name}" on this device.`;
+                await setPingSound('custom');
+            } catch (error) {
+                status.textContent = error.message || 'Could not save the custom sound.';
+                showToast(status.textContent, 'warning');
+            } finally {
+                input.value = '';
+            }
+        }
+
+        async function setPingSound(soundId) {
+            if (!PING_SOUND_IDS.has(soundId)) return;
+            if (soundId === 'custom') {
+                try {
+                    if (!(await loadCustomPingSound())) {
+                        throw new Error('Upload a custom sound on this device first.');
+                    }
+                } catch (error) {
+                    document.getElementById('finder-ping-sound-status').textContent = error.message;
+                    syncAppSettingsControls();
+                    return;
+                }
+            }
+
+            appSettings.pingSound = soundId;
+            try {
+                localStorage.setItem('locatelly_settings', JSON.stringify(appSettings));
+            } catch (error) {
+                console.error('Unable to save the finder ping sound preference locally:', error);
+                showToast('The sound is selected for this session, but this browser could not save the preference.', 'warning');
+            }
+            syncAppSettingsControls();
+            document.getElementById('finder-ping-sound-status').textContent =
+                soundId === 'custom' ? 'Custom sound selected and saved on this device.' : 'Sound preference saved on this device.';
+
+            if (accountSession) {
+                try {
+                    const accessToken = await getAccountAccessToken();
+                    if (!accessToken) throw new Error('Sign in again to sync this preference to your profile.');
+                    const response = await fetch('/api/account/profile', {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+                        body: JSON.stringify({ action: 'ping_sound', ping_sound: soundId })
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok || !result.profile) throw new Error(result.error || 'Could not sync the sound preference to your profile.');
+                    accountProfile = { ...accountProfile, ...result.profile };
+                } catch (error) {
+                    console.error('Unable to sync the finder ping sound preference:', error);
+                    document.getElementById('finder-ping-sound-status').textContent =
+                        `Saved on this device. Account sync failed: ${error.message || 'try again later.'}`;
+                }
+            }
+        }
+
+        async function playFinderPingSound(soundId = appSettings.pingSound) {
+            if (soundId === 'silent') return;
+            if (soundId === 'custom') {
+                const savedSound = await loadCustomPingSound();
+                if (savedSound?.blob) {
+                    const audioUrl = URL.createObjectURL(savedSound.blob);
+                    const audio = new Audio(audioUrl);
+                    audio.addEventListener('ended', () => URL.revokeObjectURL(audioUrl), { once: true });
+                    audio.addEventListener('error', () => URL.revokeObjectURL(audioUrl), { once: true });
+                    try {
+                        await audio.play();
+                        return;
+                    } catch (error) {
+                        URL.revokeObjectURL(audioUrl);
+                        throw error;
+                    }
+                }
+                document.getElementById('finder-ping-sound-status').textContent =
+                    'The account uses a custom sound that is not stored on this device; playing the Classic Radar Ping instead.';
+                soundId = 'classic-radar';
+            }
+
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) throw new Error('Web Audio is not supported by this browser.');
+            const context = new AudioContextClass();
+            if (context.state === 'suspended') await context.resume();
+            const patterns = {
+                'classic-radar': [{ frequency: 520, endFrequency: 880, duration: 0.48, offset: 0, wave: 'sine' }],
+                'arcade-8bit': [
+                    { frequency: 660, duration: 0.11, offset: 0, wave: 'square' },
+                    { frequency: 880, duration: 0.11, offset: 0.14, wave: 'square' },
+                    { frequency: 1175, duration: 0.2, offset: 0.28, wave: 'square' }
+                ],
+                'urgent-double': [
+                    { frequency: 988, duration: 0.16, offset: 0, wave: 'triangle' },
+                    { frequency: 659, duration: 0.19, offset: 0.2, wave: 'triangle' },
+                    { frequency: 988, duration: 0.16, offset: 0.48, wave: 'triangle' },
+                    { frequency: 659, duration: 0.22, offset: 0.68, wave: 'triangle' }
+                ],
+                'soft-bell': [
+                    { frequency: 784, duration: 0.42, offset: 0, wave: 'sine' },
+                    { frequency: 1175, duration: 0.34, offset: 0.015, wave: 'sine', volume: 0.035 }
+                ]
+            };
+            const tones = patterns[soundId] || patterns['classic-radar'];
+            for (const tone of tones) {
+                const oscillator = context.createOscillator();
+                const gain = context.createGain();
+                const start = context.currentTime + tone.offset;
+                const end = start + tone.duration;
+                oscillator.type = tone.wave;
+                oscillator.frequency.setValueAtTime(tone.frequency, start);
+                if (tone.endFrequency) oscillator.frequency.exponentialRampToValueAtTime(tone.endFrequency, end);
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.exponentialRampToValueAtTime(tone.volume || 0.09, start + 0.025);
+                gain.gain.exponentialRampToValueAtTime(0.0001, end);
+                oscillator.connect(gain);
+                gain.connect(context.destination);
+                oscillator.start(start);
+                oscillator.stop(end + 0.02);
+            }
+            const totalDuration = Math.max(...tones.map(tone => tone.offset + tone.duration));
+            window.setTimeout(() => context.close(), (totalDuration + 0.15) * 1000);
+        }
+
+        async function previewPingSound(soundId) {
+            try {
+                if (soundId === 'silent') {
+                    document.getElementById('finder-ping-sound-status').textContent =
+                        'Silent mode is active: new finder reports will remain visible in the dashboard without playing audio.';
+                    showToast('Silent mode: visual dashboard alerts only.', 'info');
+                    return;
+                }
+                await playFinderPingSound(soundId);
+            } catch (error) {
+                document.getElementById('finder-ping-sound-status').textContent =
+                    `Could not play this sound: ${error.message || 'audio playback is unavailable.'}`;
+                showToast('Could not play this notification sound in the current browser context.', 'warning');
             }
         }
 
@@ -2627,6 +2887,15 @@
             accountUser = result.user || accountUser;
             accountProfile = result.profile;
             membershipStatusResolved = !!accountProfile;
+            if (PING_SOUND_IDS.has(accountProfile.ping_sound)) {
+                appSettings.pingSound = accountProfile.ping_sound;
+                try {
+                    localStorage.setItem('locatelly_settings', JSON.stringify(appSettings));
+                } catch (error) {
+                    console.error('Unable to cache the account ping sound preference:', error);
+                }
+                syncAppSettingsControls();
+            }
             if (accountProfile?.background_color && accountProfile?.accent_color) {
                 applyCustomColors(accountProfile.background_color, accountProfile.accent_color);
             }
@@ -3652,6 +3921,7 @@
 
         async function syncRemoteFinderReports() {
             let hasNewReports = false;
+            let hasNewFinderReports = false;
             const legacyItems = items.filter(item => !item.publicId && item.ownerAccessToken);
             let legacySyncError = '';
             for (const item of legacyItems) {
@@ -3731,10 +4001,14 @@
                             coords: report.coords,
                             photoDataUrl: report.photo_data_url || '',
                             claimSessionId: report.claim_session_id || null,
+                            pingCount: Number(report.ping_count || 0),
+                            lastPingedAt: report.last_pinged_at || null,
                             messages: [{ sender: 'finder', text: report.notes, time: displayTime }],
                             remoteReport: true
                         });
                         hasNewReports = true;
+                        if (!hasNewFinderReports) playAlertSound();
+                        hasNewFinderReports = true;
                     }
                     if (item.isLost) {
                         if (!['finder-contacted', 'meeting-arranged'].includes(item.progressStatus)) {
@@ -3757,7 +4031,6 @@
             if (hasNewReports) {
                 saveData();
                 renderDashboard();
-                playAlertSound();
             }
         }
 
@@ -4277,6 +4550,9 @@
             if (compactControl) compactControl.checked = appSettings.compact;
             if (motionControl) motionControl.checked = appSettings.reducedMotion;
             if (themeControl) themeControl.value = appSettings.theme;
+            document.querySelectorAll('input[name="setting-ping-sound"]').forEach(control => {
+                control.checked = control.value === appSettings.pingSound;
+            });
             applyCustomColors(themeColors.background, themeColors.accent);
         }
 
@@ -4554,6 +4830,7 @@
                         <td class="p-3 font-semibold text-slate-900">${escapeHtml(alert.itemName)}</td>
                         <td class="p-3 text-xs text-slate-500">${alert.timestamp}</td>
                         <td class="p-3">
+                            ${Number(alert.pingCount || 0) > 0 ? '<span class="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"><i class="fa-solid fa-bell"></i> Finder ping</span>' : ''}
                             <p class="text-xs text-slate-800 font-medium">${escapeHtml(alert.notes)}</p>
                             ${isSafePhotoDataUrl(alert.photoDataUrl) ? `
                                 <a href="${escapeHtml(alert.photoDataUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 mt-2 text-[11px] text-accent-600 hover:underline">
@@ -6503,6 +6780,7 @@
             const notes = document.getElementById('finder-notes');
             if (!form || !notes) return;
             notes.value = 'Quick ping: I scanned your Locatelly tag and would like to coordinate with you.';
+            document.getElementById('finder-is-ping').value = 'true';
             form.requestSubmit();
         }
 
@@ -6516,6 +6794,7 @@
 
             const notes = document.getElementById('finder-notes').value;
             const coords = document.getElementById('finder-coords').value;
+            const isPing = document.getElementById('finder-is-ping').value === 'true';
             const useCloudReport = !!remoteFinderItem || !!item.publicId || !!item.ownerAccessToken;
             const photoFile = document.getElementById('finder-photo').files[0];
             let photoDataUrl = '';
@@ -6564,6 +6843,7 @@
                         notes,
                         coords,
                         photoDataUrl,
+                        ...(isPing ? { isPing: true } : {}),
                         snapshot: {
                             name: item.name,
                             category: item.category || 'Item',
@@ -6592,6 +6872,8 @@
                     publicItemId: result.itemId,
                     claimSessionId: result.report.claim_session_id || null,
                     finderAccessToken: result.finderAccessToken,
+                    pingCount: Number(result.report.ping_count || 0),
+                    lastPingedAt: result.report.last_pinged_at || null,
                     messages: [{ sender: 'finder', text: notes, time: displayTime }],
                     remoteReport: true
                 };
@@ -6632,6 +6914,8 @@
                 coords: coords,
                 photoDataUrl,
                 claimSessionId: null,
+                pingCount: isPing ? 1 : 0,
+                lastPingedAt: isPing ? new Date().toISOString() : null,
                 messages: [
                     { sender: 'finder', text: notes, time: 'Just now' }
                 ]
@@ -7141,20 +7425,11 @@
 
         // Audio & Toast
         function playAlertSound() {
-            try {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-                osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
-                gain.gain.setValueAtTime(0.1, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.5);
-            } catch(e) {}
+            playFinderPingSound().catch(error => {
+                console.warn('Unable to play the selected finder ping sound:', error);
+                const status = document.getElementById('finder-ping-sound-status');
+                if (status) status.textContent = 'The browser blocked automatic audio playback. Use Preview / Test Sound once to enable audio.';
+            });
         }
 
         function showToast(message, type = 'info') {

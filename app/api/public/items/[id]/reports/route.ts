@@ -13,6 +13,8 @@ type ReportRow = {
   claim_session_id: string | null;
   photo_data_url: string;
   created_at: string;
+  ping_count?: number;
+  last_pinged_at?: string | null;
 };
 
 type FinderReportResponse = Omit<ReportRow, "note" | "notes"> & { notes: string };
@@ -44,7 +46,7 @@ export async function POST(
     return NextResponse.json({ error: "Item not found." }, { status: 404 });
   }
 
-  let body: { notes?: unknown; note?: unknown; coords?: unknown; photoDataUrl?: unknown; snapshot?: unknown };
+  let body: { notes?: unknown; note?: unknown; coords?: unknown; photoDataUrl?: unknown; snapshot?: unknown; isPing?: unknown };
   try {
     const parsed: unknown = await request.json();
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -61,6 +63,7 @@ export async function POST(
     submittedNotes.length > 1000 ||
     (body.coords !== undefined && (typeof body.coords !== "string" || (body.coords !== "" && !isValidCoordinates(body.coords)))) ||
     (body.photoDataUrl !== undefined && typeof body.photoDataUrl !== "string") ||
+    (body.isPing !== undefined && typeof body.isPing !== "boolean") ||
     (body.snapshot !== undefined && (!body.snapshot || typeof body.snapshot !== "object" || Array.isArray(body.snapshot)))
   ) {
     return NextResponse.json({ error: "Add a short message and valid optional coordinates." }, { status: 400 });
@@ -121,6 +124,7 @@ export async function POST(
               p_ip_hash: hashRateLimitKey(`finder-report:${clientAddress}`),
               p_finder_user_id: finder?.id ?? null,
               p_finder_token_hash: hashOwnerToken(finderAccessToken),
+              ...(body.isPing === true ? { p_is_ping: true } : {}),
             }
           : {
               p_item_id: itemId,
@@ -130,6 +134,7 @@ export async function POST(
               p_ip_hash: hashRateLimitKey(`finder-report:${clientAddress}`),
               p_finder_user_id: finder?.id ?? null,
               p_finder_token_hash: hashOwnerToken(finderAccessToken),
+              ...(body.isPing === true ? { p_is_ping: true } : {}),
             }),
       },
     );
@@ -172,7 +177,7 @@ export async function GET(
 
     const reportsQuery = new URLSearchParams({
       item_id: `eq.${id}`,
-      select: "id,item_id,note,coords,photo_data_url,claim_session_id,created_at",
+      select: "id,item_id,note,coords,photo_data_url,claim_session_id,created_at,ping_count,last_pinged_at",
       order: "created_at.desc",
       limit: "100",
     });

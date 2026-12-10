@@ -28,9 +28,11 @@ type ProfileRow = {
   last_checkin_date: string | null;
   last_checkin_at: string | null;
   checkin_streak: number;
+  ping_sound: string;
 };
 
 const THEME_PALETTES = new Set(["blue", "green", "red", "yellow", "purple", "teal", "black", "white"]);
+const PING_SOUNDS = new Set(["classic-radar", "arcade-8bit", "urgent-double", "soft-bell", "silent", "custom"]);
 
 function errorResponse(error: unknown) {
   const message = error instanceof Error ? error.message : "Could not load your Locatelly profile.";
@@ -42,7 +44,7 @@ function errorResponse(error: unknown) {
 async function loadProfile(userId: string): Promise<ProfileRow> {
   const query = new URLSearchParams({
     user_id: `eq.${userId}`,
-    select: "user_id,coins,unlocked_items,customizations,theme_palette,background_color,accent_color,username,full_name,birthday,phone,profile_notes,avatar_data_url,is_member,membership_tier,membership_expires_at,last_checkin_date,last_checkin_at,checkin_streak",
+    select: "user_id,coins,unlocked_items,customizations,theme_palette,background_color,accent_color,username,full_name,birthday,phone,profile_notes,avatar_data_url,is_member,membership_tier,membership_expires_at,last_checkin_date,last_checkin_at,checkin_streak,ping_sound",
     limit: "1",
   });
   const rows = await supabaseRest<ProfileRow[]>(`tag_profiles?${query}`);
@@ -91,6 +93,28 @@ export async function PATCH(request: Request) {
     body = parsed as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  if (body.action === "ping_sound") {
+    if (typeof body.ping_sound !== "string" || !PING_SOUNDS.has(body.ping_sound)) {
+      return NextResponse.json({ error: "Choose a valid finder ping sound." }, { status: 400 });
+    }
+    try {
+      const user = await requireSupabaseUser(request);
+      const query = new URLSearchParams({
+        user_id: `eq.${user.id}`,
+        select: "ping_sound",
+      });
+      const rows = await supabaseRest<Array<{ ping_sound: string }>>(`tag_profiles?${query}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ ping_sound: body.ping_sound, updated_at: new Date().toISOString() }),
+      });
+      if (!rows[0]) throw new Error("Your finder ping preference could not be saved.");
+      return NextResponse.json({ profile: rows[0] });
+    } catch (error) {
+      return errorResponse(error);
+    }
   }
 
   if (body.action === "profile") {
