@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomBytes } from "node:crypto";
 import { BackendNotConfiguredError, getBearerToken, getSupabaseUser, hashOwnerToken, hashRateLimitKey, hasValidOwnerToken, supabaseRest, SupabaseRequestError } from "@/lib/Locatelly-backend";
 
 export const runtime = "nodejs";
@@ -9,8 +10,19 @@ type ReportRow = {
   notes: string;
   coords: string;
   claim_session_id: string | null;
+  photo_data_url: string;
   created_at: string;
 };
+
+type FinderSnapshot = {
+  name?: unknown;
+  category?: unknown;
+  owner?: unknown;
+  isLost?: unknown;
+};
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const legacyIdPattern = /^[a-zA-Z0-9._-]{1,120}$/;
 
 function isValidCoordinates(value: string): boolean {
   const match = /^(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)$/.exec(value);
@@ -25,11 +37,11 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+  if (!uuidPattern.test(id) && !legacyIdPattern.test(id)) {
     return NextResponse.json({ error: "Item not found." }, { status: 404 });
   }
 
-  let body: { notes?: unknown; coords?: unknown };
+  let body: { notes?: unknown; coords?: unknown; photoDataUrl?: unknown; snapshot?: unknown };
   try {
     const parsed: unknown = await request.json();
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -43,27 +55,82 @@ export async function POST(
   if (
     typeof body.notes !== "string" || body.notes.trim().length < 2 ||
     body.notes.length > 1000 ||
-    (body.coords !== undefined && (typeof body.coords !== "string" || (body.coords !== "" && !isValidCoordinates(body.coords))))
+    (body.coords !== undefined && (typeof body.coords !== "string" || (body.coords !== "" && !isValidCoordinates(body.coords)))) ||
+    (body.photoDataUrl !== undefined && typeof body.photoDataUrl !== "string") ||
+    (body.snapshot !== undefined && (!body.snapshot || typeof body.snapshot !== "object" || Array.isArray(body.snapshot)))
   ) {
     return NextResponse.json({ error: "Add a short message and valid optional coordinates." }, { status: 400 });
   }
 
+  const photoDataUrl = typeof body.photoDataUrl === "string" ? body.photoDataUrl : "";
+  if (photoDataUrl.length > 600000 || (photoDataUrl && !/^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(photoDataUrl))) {
+    return NextResponse.json({ error: "The finder photo is invalid or too large." }, { status: 400 });
+  }
+  const snapshot = body.snapshot as FinderSnapshot | undefined;
+
   try {
+    let itemId = id;
+    let legacyId = "";
+    let pendingLegacyItem = false;
+    if (!uuidPattern.test(id)) {
+      legacyId = id;
+      const itemQuery = new URLSearchParams({
+        legacy_id: `eq.${id}`,
+        select: "id",
+        limit: "1",
+      });
+      const items = await supabaseRest<Array<{ id: string }>>(`tag_items?${itemQuery}`);
+      if (items[0]) {
+        itemId = items[0].id;
+      } else {
+        if (
+          typeof snapshot?.name !== "string" || !snapshot.name.trim() || snapshot.name.length > 120 ||
+          typeof snapshot.owner !== "string" || !snapshot.owner.trim() || snapshot.owner.length > 120 ||
+          typeof snapshot.category !== "string" || snapshot.category.length > 60 ||
+          typeof snapshot.isLost !== "boolean"
+        ) {
+          return NextResponse.json({ error: "This QR tag does not contain enough item details to save a finder report." }, { status: 400 });
+        }
+        pendingLegacyItem = true;
+      }
+    }
+
     const accessToken = getBearerToken(request);
     const finder = accessToken ? await getSupabaseUser(accessToken) : null;
+    const finderAccessToken = randomBytes(32).toString("hex");
     const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
     const clientAddress = forwardedFor || request.headers.get("x-real-ip") || "unknown";
-    const reports = await supabaseRest<ReportRow[]>("rpc/submit_finder_report", {
-      method: "POST",
-      body: JSON.stringify({
-        p_item_id: id,
-        p_notes: body.notes.trim(),
-        p_coords: typeof body.coords === "string" ? body.coords.trim() : "",
-        p_ip_hash: hashRateLimitKey(`finder-report:${clientAddress}`),
-        p_finder_user_id: finder?.id ?? null,
-      }),
-    });
-    return NextResponse.json({ report: reports[0] }, { status: 201 });
+    const reports = await supabaseRest<ReportRow[]>(
+      pendingLegacyItem ? "rpc/submit_pending_legacy_finder_report" : "rpc/submit_finder_report",
+      {
+        method: "POST",
+        body: JSON.stringify(pendingLegacyItem
+          ? {
+              p_legacy_id: legacyId,
+              p_name: snapshot?.name,
+              p_category: snapshot?.category,
+              p_owner_name: snapshot?.owner,
+              p_is_lost: snapshot?.isLost,
+              p_notes: body.notes.trim(),
+              p_coords: typeof body.coords === "string" ? body.coords.trim() : "",
+              p_photo_data_url: photoDataUrl,
+              p_ip_hash: hashRateLimitKey(`finder-report:${clientAddress}`),
+              p_finder_user_id: finder?.id ?? null,
+              p_finder_token_hash: hashOwnerToken(finderAccessToken),
+            }
+          : {
+              p_item_id: itemId,
+              p_notes: body.notes.trim(),
+              p_coords: typeof body.coords === "string" ? body.coords.trim() : "",
+              p_photo_data_url: photoDataUrl,
+              p_ip_hash: hashRateLimitKey(`finder-report:${clientAddress}`),
+              p_finder_user_id: finder?.id ?? null,
+              p_finder_token_hash: hashOwnerToken(finderAccessToken),
+            }),
+      },
+    );
+    if (!reports[0]) throw new Error("The cloud service did not return the saved finder report.");
+    return NextResponse.json({ report: reports[0], itemId: reports[0].item_id, finderAccessToken }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not send this finder report.";
     const status = error instanceof BackendNotConfiguredError ? 503
@@ -77,7 +144,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+  if (!uuidPattern.test(id)) {
     return NextResponse.json({ error: "Item not found." }, { status: 404 });
   }
 
@@ -100,7 +167,7 @@ export async function GET(
 
     const reportsQuery = new URLSearchParams({
       item_id: `eq.${id}`,
-      select: "id,item_id,notes,coords,claim_session_id,created_at",
+      select: "id,item_id,notes,coords,photo_data_url,claim_session_id,created_at",
       order: "created_at.desc",
       limit: "100",
     });

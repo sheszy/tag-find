@@ -12,11 +12,13 @@ type NewItemBody = {
   reward?: string;
   message?: string;
   offlineInstructions?: string;
+  legacyId?: string;
   isLost?: boolean;
 };
 
 const textWithin = (value: unknown, limit: number): value is string =>
   typeof value === "string" && value.length <= limit;
+const legacyIdPattern = /^[a-zA-Z0-9._-]{1,120}$/;
 
 export async function POST(request: Request) {
   let body: NewItemBody;
@@ -38,6 +40,11 @@ export async function POST(request: Request) {
     !textWithin(body.reward, 120) ||
     !textWithin(body.message, 500) ||
     !textWithin(body.offlineInstructions, 240) ||
+    (body.legacyId !== undefined && (
+      typeof body.legacyId !== "string" ||
+      !legacyIdPattern.test(body.legacyId) ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.legacyId)
+    )) ||
     typeof body.isLost !== "boolean" ||
     typeof body.ownerToken !== "string" ||
     !/^[a-f0-9]{64}$/.test(body.ownerToken)
@@ -58,6 +65,7 @@ export async function POST(request: Request) {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         id,
+        legacy_id: body.legacyId?.trim() || null,
         owner_token_hash: hashOwnerToken(body.ownerToken),
         name: body.name.trim(),
         category: body.category,

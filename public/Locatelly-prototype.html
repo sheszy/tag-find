@@ -1961,6 +1961,7 @@
         let pendingScanCheckpointItemId = null;
         let remoteFinderItem = null;
         let remoteReportSyncTimer = null;
+        let legacySyncWarningShown = false;
         let cameraStream = null;
         let cameraScanFrame = 0;
         let cameraScanLastAt = 0;
@@ -3650,8 +3651,50 @@
         }
 
         async function syncRemoteFinderReports() {
-            const ownedRemoteItems = items.filter(item => item.publicId && item.ownerAccessToken);
             let hasNewReports = false;
+            const legacyItems = items.filter(item => !item.publicId && item.ownerAccessToken);
+            let legacySyncError = '';
+            for (const item of legacyItems) {
+                try {
+                    const response = await fetch('/api/public/items/legacy', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            legacyId: item.id,
+                            ownerToken: item.ownerAccessToken,
+                            name: item.name,
+                            category: item.category || 'Item',
+                            owner: item.owner,
+                            contact: item.contact || '',
+                            reward: item.reward || '',
+                            message: item.message || '',
+                            offlineInstructions: item.offlineInstructions || '',
+                            isLost: !!item.isLost
+                        })
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(result.error || `Could not sync "${item.name}".`);
+                    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(result.publicId || '')) {
+                        throw new Error(`The cloud service did not return a valid ID for "${item.name}".`);
+                    }
+                    item.publicId = result.publicId;
+                    hasNewReports = true;
+                } catch (error) {
+                    legacySyncError = error.message || `Could not sync "${item.name}".`;
+                }
+            }
+            if (hasNewReports) saveData();
+            if (legacySyncError) {
+                console.error('Unable to sync older offline tags:', legacySyncError);
+                if (!legacySyncWarningShown) {
+                    showToast(`Older offline tags could not sync: ${legacySyncError}`, 'warning');
+                    legacySyncWarningShown = true;
+                }
+            } else {
+                legacySyncWarningShown = false;
+            }
+
+            const ownedRemoteItems = items.filter(item => item.publicId && item.ownerAccessToken);
             for (const item of ownedRemoteItems) {
                 const tagResponse = await fetch(`/api/public/items/${encodeURIComponent(item.publicId)}`, { cache: 'no-store' });
                 if (tagResponse.ok) {
@@ -3686,6 +3729,7 @@
                             contact: '',
                             notes: report.notes,
                             coords: report.coords,
+                            photoDataUrl: report.photo_data_url || '',
                             claimSessionId: report.claim_session_id || null,
                             messages: [{ sender: 'finder', text: report.notes, time: displayTime }],
                             remoteReport: true
@@ -3843,10 +3887,7 @@
                 remoteFinderItem = fallbackScanItem;
                 switchView('finder');
                 document.getElementById('finder-item-select').closest('.no-print').classList.add('hidden');
-                document.getElementById('finder-chat-button').classList.add('hidden');
-                document.querySelector('.finder-quick-actions').style.display = 'none';
-                document.getElementById('finder-form').classList.add('hidden');
-                document.getElementById('finder-mode-notice').innerHTML = '<strong class="font-semibold">Offline QR recovery page:</strong> This tag was printed without cloud publishing. Finder reports are unavailable; use the printed contact details to reach the owner.';
+                document.getElementById('finder-mode-notice').innerHTML = '<strong class="font-semibold">Older offline QR tag:</strong> You can send a report and chat when this tag has synced with its owner’s dashboard.';
                 populateFinderSelect();
                 loadFinderViewForItem(remoteFinderItem.id);
                 scanReady = true;
@@ -3861,8 +3902,6 @@
                     }
                     remoteFinderItem = await response.json();
                     document.getElementById('finder-item-select').closest('.no-print').classList.add('hidden');
-                    document.getElementById('finder-chat-button').classList.add('hidden');
-                    document.querySelector('.finder-quick-actions button:last-child').classList.add('hidden');
                     populateFinderSelect();
                     loadFinderViewForItem(remoteFinderItem.id);
                     document.querySelector('#view-finder > .bg-amber-50').classList.add('hidden');
@@ -4539,7 +4578,7 @@
                                 ? '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500"><i class="fa-solid fa-lock"></i> Chat wiped</span>'
                                 : alert.remoteReport
                                     ? alert.claimSessionId
-                                        ? `<button onclick="openChatModal('${alert.id}')" class="px-3 py-1.5 bg-primary-600 text-white text-xs font-semibold"><i class="fa-solid fa-comments"></i> Claim chat</button>`
+                                        ? `<button onclick="openChatModal('${alert.id}')" class="px-3 py-1.5 bg-primary-600 text-white text-xs font-semibold"><i class="fa-solid fa-comments"></i> Open chat</button>`
                                         : '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><i class="fa-solid fa-cloud-arrow-down"></i> Cloud report</span>'
                                     : `<button onclick="openChatModal('${alert.id}')" class="px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1 shadow-sm"><i class="fa-solid fa-comments"></i> Chat (${alert.messages ? alert.messages.length : 0})</button>`}
                             <button onclick="deleteAlert('${alert.id}')" class="text-xs text-slate-400 hover:text-red-600 p-1">
@@ -5770,6 +5809,7 @@
                         reward: newItem.reward,
                         message: newItem.message,
                         offlineInstructions: newItem.offlineInstructions,
+                        legacyId: newItem.id,
                         isLost: newItem.isLost
                     })
                 });
@@ -6335,7 +6375,7 @@
                     <div>
                         <p class="font-bold text-xs text-slate-900">${escapeHtml(item.name)}</p>
                         <p class="text-[10px] text-slate-500">${escapeHtml(item.owner)}</p>
-                        <p class="text-[10px] font-semibold ${hasCloudItemId(item) ? 'text-emerald-700' : 'text-amber-700'}">${hasCloudItemId(item) ? 'Cross-phone reports enabled' : 'Offline QR; reports need cloud setup'}</p>
+                        <p class="text-[10px] font-semibold ${hasCloudItemId(item) ? 'text-emerald-700' : 'text-amber-700'}">${hasCloudItemId(item) ? 'Cross-phone reports enabled' : 'Older QR; reports sync after owner connects'}</p>
                         <p class="text-[10px] font-semibold text-slate-700 mt-1">Offline contact: ${escapeHtml(getOfflineContact(item))}</p>
                         <p class="text-[10px] text-slate-500">${escapeHtml(getOfflineInstructions(item))}</p>
                     </div>
@@ -6419,10 +6459,6 @@
             }
             const handoffSection = document.getElementById('handoff-confirmation');
             handoffSection.classList.toggle('hidden', !(remoteFinderItem && !remoteFinderItem.fallbackOnly && remoteFinderItem.id === item.id && item.isLost));
-            document.getElementById('finder-ping-owner-button').classList.toggle(
-                'hidden',
-                !!(remoteFinderItem && remoteFinderItem.id === item.id && remoteFinderItem.fallbackOnly)
-            );
             applyFinderLanguage();
         }
 
@@ -6463,10 +6499,6 @@
         }
 
         function pingOwnerNow() {
-            if (remoteFinderItem?.fallbackOnly) {
-                showToast('This offline QR page cannot send cloud reports. Use the printed contact details to reach the owner.', 'info');
-                return;
-            }
             const form = document.getElementById('finder-form');
             const notes = document.getElementById('finder-notes');
             if (!form || !notes) return;
@@ -6476,66 +6508,15 @@
 
         async function handleFinderNotifySubmit(e) {
             e.preventDefault();
-            if (remoteFinderItem?.fallbackOnly) {
-                showToast('This offline QR page cannot send cloud reports. Use the printed contact details to reach the owner.', 'info');
-                return;
-            }
+            const form = e.currentTarget;
             const itemId = document.getElementById('finder-item-select').value;
             const item = items.find(i => i.id === itemId)
                 || (remoteFinderItem && remoteFinderItem.id === itemId ? remoteFinderItem : null);
             if (!item) return;
 
-            const contact = '';
             const notes = document.getElementById('finder-notes').value;
             const coords = document.getElementById('finder-coords').value;
-            if (remoteFinderItem && item.id === remoteFinderItem.id) {
-                const submitButton = e.currentTarget.querySelector('button[type="submit"]');
-                submitButton.disabled = true;
-                try {
-                    const accessToken = await getAccountAccessToken();
-                    const response = await fetch(`/api/public/items/${encodeURIComponent(item.id)}/reports`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
-                        },
-                        body: JSON.stringify({ notes, coords })
-                    });
-                    const result = await response.json().catch(() => ({}));
-                    if (!response.ok) throw new Error(result.error || 'Could not send this finder report.');
-                    e.currentTarget.reset();
-                    document.getElementById('gps-status-text').textContent = 'Use My GPS';
-                    if (result.report?.claim_session_id) {
-                        const claimAlert = {
-                            id: result.report.id,
-                            itemId: item.id,
-                            itemName: item.name,
-                            timestamp: new Date(result.report.created_at).toLocaleString(),
-                            contact: '',
-                            notes,
-                            coords,
-                            claimSessionId: result.report.claim_session_id,
-                            messages: [],
-                            remoteReport: true
-                        };
-                        alerts = [claimAlert, ...alerts.filter(alert => alert.id !== claimAlert.id)];
-                        try {
-                            saveData();
-                        } catch (error) {
-                            showToast(`Report sent, but this device could not save its chat reference: ${error.message}`, 'warning');
-                        }
-                        renderDashboard();
-                        openChatModal(claimAlert.id, 'finder');
-                    } else {
-                        showToast('Finder report sent. Sign in to open a claim chat and earn return coins.', 'success');
-                    }
-                } catch (error) {
-                    showToast(error.message || 'Could not send this finder report. Check your connection and try again.', 'error');
-                } finally {
-                    submitButton.disabled = false;
-                }
-                return;
-            }
+            const useCloudReport = !!remoteFinderItem || !!item.publicId || !!item.ownerAccessToken;
             const photoFile = document.getElementById('finder-photo').files[0];
             let photoDataUrl = '';
             try {
@@ -6545,6 +6526,102 @@
                 return;
             }
 
+            const submitButton = form.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            try {
+                if (item.ownerAccessToken && !item.publicId) {
+                    const response = await fetch('/api/public/items/legacy', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            legacyId: item.id,
+                            ownerToken: item.ownerAccessToken,
+                            name: item.name,
+                            category: item.category || 'Item',
+                            owner: item.owner,
+                            contact: item.contact || '',
+                            reward: item.reward || '',
+                            message: item.message || '',
+                            offlineInstructions: item.offlineInstructions || '',
+                            isLost: !!item.isLost
+                        })
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(result.error || 'Could not sync this older tag.');
+                    item.publicId = result.publicId;
+                    saveData();
+                }
+
+                const publicItemId = item.publicId || item.id;
+                const accessToken = await getAccountAccessToken();
+                const response = await fetch(`/api/public/items/${encodeURIComponent(publicItemId)}/reports`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+                    },
+                    body: JSON.stringify({
+                        notes,
+                        coords,
+                        photoDataUrl,
+                        snapshot: {
+                            name: item.name,
+                            category: item.category || 'Item',
+                            owner: item.owner,
+                            isLost: !!item.isLost
+                        }
+                    })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Could not send this finder report.');
+                item.publicId = result.itemId || item.publicId;
+                if (remoteFinderItem && remoteFinderItem.id === item.id) {
+                    remoteFinderItem.publicId = item.publicId;
+                }
+
+                const displayTime = new Date(result.report.created_at).toLocaleString();
+                const claimAlert = {
+                    id: result.report.id,
+                    itemId: item.id,
+                    itemName: item.name,
+                    timestamp: displayTime,
+                    contact: '',
+                    notes,
+                    coords,
+                    photoDataUrl: result.report.photo_data_url || photoDataUrl,
+                    publicItemId: result.itemId,
+                    claimSessionId: result.report.claim_session_id || null,
+                    finderAccessToken: result.finderAccessToken,
+                    messages: [{ sender: 'finder', text: notes, time: displayTime }],
+                    remoteReport: true
+                };
+                alerts = [claimAlert, ...alerts.filter(alert => alert.id !== claimAlert.id)];
+                let chatReferenceSaveError = '';
+                try {
+                    saveData();
+                } catch (error) {
+                    chatReferenceSaveError = error.message || 'Browser storage is unavailable.';
+                }
+                renderDashboard();
+                form.reset();
+                document.getElementById('gps-status-text').textContent = 'Use My GPS';
+                openChatModal(claimAlert.id, 'finder');
+                showToast(
+                    chatReferenceSaveError
+                        ? `Report sent, but this browser could not save the anonymous chat key. Keep this page open: ${chatReferenceSaveError}`
+                        : 'Finder report sent. You can now chat anonymously with the owner.',
+                    chatReferenceSaveError ? 'warning' : 'success'
+                );
+                return;
+            } catch (error) {
+                showToast(error.message || 'Could not send this finder report. Check your connection and try again.', 'error');
+            } finally {
+                submitButton.disabled = false;
+            }
+
+            if (useCloudReport) return;
+
+            const contact = '';
             const newAlert = {
                 id: 'alert-' + Date.now(),
                 itemId: item.id,
@@ -6590,7 +6667,7 @@
             renderDashboard();
             playAlertSound();
             showToast(`ALERT SENT! Owner ${item.owner} has been notified.`, 'success');
-            e.target.reset();
+            form.reset();
             document.getElementById('gps-status-text').textContent = "Use My GPS";
             openChatModal(newAlert.id, 'finder');
         }
@@ -6752,9 +6829,12 @@
             const itemId = document.getElementById('finder-item-select').value;
             const latestAlert = alerts.find(alert => alert.itemId === itemId && alert.claimSessionId)
                 || alerts.find(alert => alert.itemId === itemId);
-            if (!latestAlert) {
-                showToast('Send a finder report first to start a conversation.', 'info');
-                document.getElementById('finder-notes').focus();
+            if (!latestAlert || (latestAlert.remoteReport && !latestAlert.claimSessionId)) {
+                const notes = document.getElementById('finder-notes');
+                if (notes.value.trim().length < 2) {
+                    notes.value = 'I would like to coordinate with you about this item.';
+                }
+                document.getElementById('finder-form').requestSubmit();
                 return;
             }
             openChatModal(latestAlert.id, 'finder');
@@ -6768,8 +6848,8 @@
 
             document.getElementById('chat-modal-title').textContent = `Chat regarding: ${alert.itemName}`;
             document.getElementById('chat-modal-subtitle').textContent = sender === 'owner'
-                ? 'Finder (anonymous)'
-                : `Owner: ${items.find(item => item.id === alert.itemId)?.owner || 'Item owner'}`;
+                ? 'Anonymous Finder'
+                : `Owner: ${items.find(item => item.id === alert.itemId)?.owner || remoteFinderItem?.owner || 'Item owner'}`;
             if (alert.chatClosed) {
                 document.getElementById('chat-modal-subtitle').textContent = 'This chat was permanently deleted after the verified return.';
             }
@@ -6781,6 +6861,7 @@
             });
             renderChatMessages();
             openModal('modal-chat');
+            window.requestAnimationFrame(() => document.getElementById('chat-input').focus());
             if (alert.claimSessionId) void syncRemoteChat(alert.id, sender);
         }
 
@@ -6788,14 +6869,15 @@
             const alert = alerts.find(entry => entry.id === alertId);
             if (!alert?.claimSessionId || alert.chatClosed) return;
             try {
-                const item = items.find(entry => entry.id === alert.itemId || entry.publicId === alert.itemId);
+                const item = items.find(entry => entry.id === alert.itemId || entry.publicId === alert.itemId)
+                    || (remoteFinderItem?.id === alert.itemId ? remoteFinderItem : null);
                 const accessToken = sender === 'owner'
                     ? item?.ownerAccessToken
-                    : await getAccountAccessToken();
+                    : alert.finderAccessToken || await getAccountAccessToken();
                 if (!accessToken) throw new Error(sender === 'owner'
                     ? 'Owner access is needed to open this chat.'
-                    : 'Sign in again to open this claim chat.');
-                const publicItemId = item?.publicId || alert.itemId;
+                    : 'This anonymous chat link is no longer available. Send a new finder report to reopen the conversation.');
+                const publicItemId = alert.publicItemId || item?.publicId || alert.itemId;
                 const response = await fetch(
                     `/api/public/items/${encodeURIComponent(publicItemId)}/claims/${encodeURIComponent(alert.claimSessionId)}/messages`,
                     { headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store' }
@@ -6838,11 +6920,11 @@
                 || (remoteFinderItem?.id === alert.itemId ? remoteFinderItem : null);
             const accessToken = activeChatSender === 'owner'
                 ? item?.ownerAccessToken
-                : await getAccountAccessToken();
+                : alert.finderAccessToken || await getAccountAccessToken();
             if (!accessToken) throw new Error(activeChatSender === 'owner'
                 ? 'Owner access is needed to send this message.'
-                : 'Sign in again to send a message.');
-            const publicItemId = item?.publicId || alert.itemId;
+                : 'This anonymous chat link is no longer available. Send a new finder report to reopen the conversation.');
+            const publicItemId = alert.publicItemId || item?.publicId || alert.itemId;
             const response = await fetch(
                 `/api/public/items/${encodeURIComponent(publicItemId)}/claims/${encodeURIComponent(alert.claimSessionId)}/messages`,
                 {
@@ -6895,7 +6977,7 @@
             container.innerHTML = alert.messages.map(msg => `
                 <div class="flex flex-col ${msg.sender === 'owner' ? 'items-end' : 'items-start'}">
                     <div class="max-w-xs sm:max-w-md p-3 rounded-xl text-xs ${msg.sender === 'owner' ? 'bg-primary-600 text-white rounded-br-none' : 'bg-white border text-slate-800 rounded-bl-none shadow-sm'}">
-                        <p class="font-bold text-[10px] opacity-75 mb-0.5">${msg.sender === activeChatSender ? 'You' : (msg.sender === 'owner' ? 'Owner' : 'Finder')}</p>
+                        <p class="font-bold text-[10px] opacity-75 mb-0.5">${msg.sender === activeChatSender ? 'You' : (msg.sender === 'owner' ? 'Owner' : 'Anonymous Finder')}</p>
                         <p>${escapeHtml(msg.text)}</p>
                         ${isSafeMeetingUrl(msg.meetingUrl) ? `<a href="${escapeHtml(msg.meetingUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 mt-2 underline font-semibold"><i class="fa-solid fa-map-location-dot"></i> Open meeting point in Google Maps</a>` : ''}
                     </div>
