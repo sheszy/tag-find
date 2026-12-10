@@ -223,6 +223,23 @@
         .pixel-intro-sparkle:nth-child(2) { top: 5rem; left: 68%; }
         .pixel-intro-sparkle:nth-child(3) { top: 7rem; left: 85%; animation-delay: 180ms; }
         .pixel-intro-sparkle:nth-child(4) { top: 4.3rem; left: 44%; animation-delay: 350ms; }
+        [data-qr-badge="star"]::after {
+            position: absolute;
+            top: -1.75rem;
+            right: -1.75rem;
+            display: grid;
+            width: 1.65rem;
+            height: 1.65rem;
+            place-items: center;
+            border: 2px solid #0f172a;
+            background: #fde047;
+            color: #0f172a;
+            content: "★";
+            font-size: 1rem;
+            font-weight: 900;
+            line-height: 1;
+            box-shadow: 2px 2px 0 #0f172a;
+        }
         @keyframes detective-walk { 0% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(50vw, -.35rem, 0); } 100% { transform: translate3d(calc(100vw + 6rem), -.25rem, 0); } }
         @keyframes intro-letter-pop { from { opacity: 0; transform: translateY(.6em) scale(.7); } to { opacity: 1; transform: translateY(0) scale(1); } }
         @keyframes detective-legs { to { transform: translateX(.2rem); } }
@@ -738,6 +755,7 @@
         .modal-overlay > div { border: 3px solid var(--pixel-ink) !important; border-radius: 0 !important; box-shadow: 8px 8px 0 rgba(30,41,59,.75) !important; }
         #coin-hud { display: inline-flex; align-items: center; gap: .45rem; border: 2px solid var(--pixel-ink); background: #fde047; padding: .4rem .55rem; color: var(--pixel-ink); box-shadow: 3px 3px 0 var(--pixel-ink); font: 10px 'Press Start 2P', monospace; }
         #view-shop .shop-item { border: 2px solid var(--pixel-ink); background: var(--pixel-panel); box-shadow: var(--pixel-shadow); padding: 1rem; }
+        #view-shop .shop-item[data-equipped="true"] { outline: 3px solid var(--pixel-accent); outline-offset: 2px; }
         #view-shop .shop-item h1,
         #view-shop .shop-item h2,
         #view-shop .shop-item h3,
@@ -3338,15 +3356,16 @@
             container.innerHTML = SHOP_CATALOG.map(item => {
                 const unlocked = unlockedItems.includes(item.id);
                 const equipped = customizations[item.category] === item.value;
+                const qrCosmetic = item.category.startsWith('qr_');
                 const action = unlocked
-                    ? `<button type="button" ${equipped ? 'disabled' : ''} onclick="equipCosmetic('${item.id}')" class="mt-4 w-full bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-60">${equipped ? 'Equipped' : 'Equip'}</button>`
+                    ? `<button type="button" onclick="${equipped ? 'unequipCosmetic' : 'equipCosmetic'}('${item.id}')" class="mt-4 w-full bg-indigo-700 px-3 py-2 text-xs font-bold text-white">${equipped ? 'Unequip' : qrCosmetic ? 'Equip / Decorate' : 'Equip'}</button>`
                     : `<button type="button" onclick="buyCosmetic('${item.id}')" class="mt-4 w-full bg-emerald-700 px-3 py-2 text-xs font-bold text-white">${accountUser ? `${item.cost} coins · Unlock` : `Sign in to unlock · ${item.cost}`}</button>`;
-                return `<article class="shop-item">
+                return `<article class="shop-item" data-equipped="${equipped}">
                     <div class="flex items-start justify-between gap-3">
                         <div><h2 class="text-xl font-bold text-slate-900">${item.name}</h2><p class="mt-2 text-xs leading-relaxed text-slate-600">${item.description}</p></div>
                         <span class="grid h-10 w-10 shrink-0 place-items-center border-2 border-slate-800 bg-amber-200 text-slate-900"><i class="fa-solid ${item.icon}" aria-hidden="true"></i></span>
                     </div>
-                    <p class="pixel-label mt-4 text-[9px] text-slate-500">${unlocked ? 'UNLOCKED' : `${item.cost} COINS`}</p>
+                    <p class="pixel-label mt-4 text-[9px] text-slate-500">${equipped ? 'EQUIPPED' : unlocked ? 'UNLOCKED' : `${item.cost} COINS`}</p>
                     ${action}
                 </article>`;
             }).join('');
@@ -3424,6 +3443,7 @@
                 updateAccountUI();
                 applyAccountCustomizations();
                 renderShop();
+                refreshCosmeticQrPreviews();
             }
             if (!response.ok) throw new Error(result.error || 'Could not update this cosmetic.');
             return result;
@@ -3448,6 +3468,17 @@
                 renderInterfaceCustomizer();
             } catch (error) {
                 showToast(error.message || 'Could not equip this cosmetic.', 'warning');
+            }
+        }
+
+        async function unequipCosmetic(cosmeticId) {
+            try {
+                const result = await updateCosmetic('unequip', cosmeticId);
+                if (!result) return;
+                showToast('Cosmetic unequipped.', 'success');
+                renderInterfaceCustomizer();
+            } catch (error) {
+                showToast(error.message || 'Could not unequip this cosmetic.', 'warning');
             }
         }
 
@@ -6452,6 +6483,12 @@
             return { dark: '#000000', light: '#ffffff' };
         }
 
+        function getQrFrameColor(customizations = accountProfile?.customizations || {}) {
+            if (customizations.qr_frame === 'blue') return '#2563eb';
+            if (customizations.qr_palette === 'mint') return '#0f766e';
+            return '#1e293b';
+        }
+
         function styleQrContainer(container) {
             const customizations = accountProfile?.customizations || {};
             container.style.position = 'relative';
@@ -6459,8 +6496,35 @@
             container.style.alignItems = 'center';
             container.style.justifyContent = 'center';
             container.style.padding = '16px';
-            container.style.border = `5px ${customizations.qr_corner === 'soft' ? 'double' : 'solid'} ${customizations.qr_frame === 'blue' ? '#2563eb' : '#1e293b'}`;
+            container.style.border = `5px ${customizations.qr_corner === 'soft' ? 'double' : 'solid'} ${getQrFrameColor(customizations)}`;
             container.style.setProperty('background-color', '#ffffff', 'important');
+            const hasMintPaletteAndBlueFrame = customizations.qr_palette === 'mint' && customizations.qr_frame === 'blue';
+            container.style.outline = hasMintPaletteAndBlueFrame ? '3px solid #a7f3d0' : '';
+            container.style.outlineOffset = hasMintPaletteAndBlueFrame ? '3px' : '';
+            if (customizations.qr_badge === 'star') container.dataset.qrBadge = 'star';
+            else delete container.dataset.qrBadge;
+        }
+
+        function renderQrCode(container, item, size) {
+            container.innerHTML = '';
+            styleQrContainer(container);
+            const payload = getItemQrPayload(item);
+            new QRCode(container, {
+                text: payload,
+                width: size,
+                height: size,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: getQrCorrectionLevel(payload)
+            });
+        }
+
+        function refreshCosmeticQrPreviews() {
+            renderStickerSheetModal();
+            const previewModal = document.getElementById('modal-qr-preview');
+            if (activeQrItem && previewModal && !previewModal.classList.contains('hidden')) {
+                renderQrCode(document.getElementById('modal-qr-container'), activeQrItem, 150);
+            }
         }
 
         // Open QR Modal
@@ -6489,18 +6553,7 @@
             document.getElementById('qr-modal-instructions').textContent = getOfflineInstructions(item);
 
             const container = document.getElementById('modal-qr-container');
-            container.innerHTML = '';
-            styleQrContainer(container);
-
-            const payload = getItemQrPayload(item);
-            new QRCode(container, {
-                text: payload,
-                width: 150,
-                height: 150,
-                colorDark: '#000000',
-                colorLight: '#ffffff',
-                correctLevel : getQrCorrectionLevel(payload)
-            });
+            renderQrCode(container, item, 150);
 
             openModal('modal-qr-preview');
         }
@@ -6688,9 +6741,42 @@
             context.fillStyle = '#ffffff';
             context.fillRect(x - 20, y - 20, source.width + 40, source.height + 40);
             context.drawImage(source, x, y);
-            context.strokeStyle = accountProfile?.customizations?.qr_frame === 'blue' ? '#2563eb' : '#1e293b';
-            context.lineWidth = accountProfile?.customizations?.qr_corner === 'soft' ? 8 : 5;
-            context.strokeRect(x - 20, y - 20, source.width + 40, source.height + 40);
+            const customizations = accountProfile?.customizations || {};
+            context.strokeStyle = getQrFrameColor(customizations);
+            if (customizations.qr_palette === 'mint' && customizations.qr_frame === 'blue') {
+                context.strokeStyle = '#a7f3d0';
+                context.lineWidth = 4;
+                const paletteInset = customizations.qr_corner === 'soft' ? 36 : 28;
+                context.strokeRect(
+                    x - paletteInset,
+                    y - paletteInset,
+                    source.width + paletteInset * 2,
+                    source.height + paletteInset * 2
+                );
+                context.strokeStyle = getQrFrameColor(customizations);
+            }
+            if (customizations.qr_corner === 'soft') {
+                context.lineWidth = 4;
+                context.strokeRect(x - 28, y - 28, source.width + 56, source.height + 56);
+                context.strokeRect(x - 20, y - 20, source.width + 40, source.height + 40);
+            } else {
+                context.lineWidth = 5;
+                context.strokeRect(x - 20, y - 20, source.width + 40, source.height + 40);
+            }
+            if (customizations.qr_badge === 'star') {
+                const badgeX = x + source.width + 48;
+                const badgeY = y - 48;
+                context.save();
+                context.font = 'bold 54px Arial, sans-serif';
+                context.textAlign = 'center';
+                context.textBaseline = 'middle';
+                context.lineWidth = 6;
+                context.strokeStyle = '#0f172a';
+                context.fillStyle = '#fde047';
+                context.strokeText('★', badgeX, badgeY);
+                context.fillText('★', badgeX, badgeY);
+                context.restore();
+            }
         }
 
         async function renderBadgeCanvas(item) {
@@ -6965,16 +7051,7 @@
                 items.forEach(item => {
                     const el = document.getElementById(`sheet-qr-${item.id}`);
                     if (el && el.childElementCount === 0) {
-                        const payload = getItemQrPayload(item);
-                        styleQrContainer(el);
-                        new QRCode(el, {
-                            text: payload,
-                            width: 80,
-                            height: 80,
-                            colorDark: '#000000',
-                            colorLight: '#ffffff',
-                            correctLevel : getQrCorrectionLevel(payload)
-                        });
+                        renderQrCode(el, item, 80);
                     }
                 });
             }, 50);

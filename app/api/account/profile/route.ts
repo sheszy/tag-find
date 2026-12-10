@@ -231,7 +231,7 @@ export async function PATCH(request: Request) {
   }
 
   if (
-    !["purchase", "equip"].includes(String(body.action)) ||
+    !["purchase", "equip", "unequip"].includes(String(body.action)) ||
     typeof body.cosmeticId !== "string" ||
     !/^[a-z0-9-]{2,64}$/.test(body.cosmeticId)
   ) {
@@ -240,10 +240,15 @@ export async function PATCH(request: Request) {
 
   try {
     const user = await requireSupabaseUser(request);
-    const rpc = body.action === "purchase" ? "purchase_tag_cosmetic" : "equip_tag_cosmetic";
+    const rpc = body.action === "purchase"
+      ? "purchase_tag_cosmetic"
+      : body.action === "equip"
+        ? "equip_tag_cosmetic"
+        : "unequip_tag_cosmetic";
     const result = await supabaseRest<Array<{
       purchased?: boolean;
       equipped?: boolean;
+      unequipped?: boolean;
       coins?: number;
       unlocked_items?: string[];
       customizations?: Record<string, string>;
@@ -262,8 +267,10 @@ export async function PATCH(request: Request) {
       if (!row.purchased && !unlockedItems.includes(body.cosmeticId)) {
         return NextResponse.json({ error: "You do not have enough coins for this cosmetic.", profile: row }, { status: 409 });
       }
-    } else if (!row.equipped) {
+    } else if (body.action === "equip" && !row.equipped) {
       return NextResponse.json({ error: "Unlock this cosmetic before equipping it." }, { status: 403 });
+    } else if (body.action === "unequip" && !row.unequipped) {
+      return NextResponse.json({ error: "This cosmetic is not currently equipped." }, { status: 409 });
     }
 
     const profile = body.action === "purchase"
