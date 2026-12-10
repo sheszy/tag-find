@@ -330,7 +330,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_expires_at timestamptz := now() + interval '30 minutes';
+  v_expires_at timestamptz := now() + interval '60 seconds';
 begin
   if p_owner_token_hash is null or p_owner_token_hash !~ '^[a-f0-9]{64}$'
     or p_pin_hash is null or p_pin_hash !~ '^[a-f0-9]{64}$' then

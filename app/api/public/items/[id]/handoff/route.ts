@@ -54,11 +54,18 @@ export async function POST(
           }),
         },
       );
-      return NextResponse.json({ pin, expiresAt: result[0]?.expires_at }, { status: 201 });
+      const expiresAt = result[0]?.expires_at;
+      if (!expiresAt || !Number.isFinite(Date.parse(expiresAt))) {
+        throw new Error("The cloud service did not return a valid PIN expiration time.");
+      }
+      return NextResponse.json({ pin, expiresAt, expiresInSeconds: 60 }, { status: 201 });
     }
 
     if (body.action === "verify") {
-      if (typeof body.pin !== "string" || !/^\d{4}$/.test(body.pin)) {
+      const normalizedPin = typeof body.pin === "string"
+        ? body.pin.normalize("NFKC").replace(/\s+/g, "")
+        : "";
+      if (!/^\d{4}$/.test(normalizedPin)) {
         return NextResponse.json({ error: "Enter the 4-digit handoff code." }, { status: 400 });
       }
       if (body.claimSessionId !== undefined
@@ -84,7 +91,7 @@ export async function POST(
         method: "POST",
         body: JSON.stringify({ p_ip_hash: hashRateLimitKey(`handoff-verify:${clientAddress}`) }),
       });
-      const pinHash = createHash("sha256").update(body.pin).digest("hex");
+      const pinHash = createHash("sha256").update(normalizedPin).digest("hex");
       const result = await supabaseRest<Array<{
         verified: boolean;
         coins_awarded: number;

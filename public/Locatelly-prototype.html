@@ -64,8 +64,8 @@
         body { font-family: 'Inter', sans-serif; }
         button, a, input, textarea, select {
             transition-property: background-color, border-color, box-shadow, color, opacity, transform;
-            transition-duration: 180ms;
-            transition-timing-function: ease-out;
+            transition-duration: 220ms;
+            transition-timing-function: cubic-bezier(.22, 1, .36, 1);
         }
         button:hover:not(:disabled) { transform: translateY(-1px); }
         button:active:not(:disabled) { transform: translateY(0) scale(0.98); }
@@ -73,23 +73,23 @@
             outline: 3px solid var(--pixel-accent, #93c5fd);
             outline-offset: 2px;
         }
-        #items-grid > div { animation: card-enter 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+        #items-grid > div { animation: card-enter 360ms cubic-bezier(.22, 1, .36, 1) both; }
         #items-grid > div:nth-child(2) { animation-delay: 45ms; }
         #items-grid > div:nth-child(3) { animation-delay: 90ms; }
         #items-grid > div:nth-child(4) { animation-delay: 135ms; }
         .modal-overlay {
             opacity: 0;
-            transition: opacity 200ms ease-out;
+            transition: opacity 240ms cubic-bezier(.22, 1, .36, 1);
         }
         .modal-overlay > div {
             opacity: 0;
             transform: translateY(12px) scale(0.98);
-            transition: opacity 200ms ease-out, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+            transition: opacity 240ms cubic-bezier(.22, 1, .36, 1), transform 240ms cubic-bezier(.22, 1, .36, 1);
         }
         .modal-overlay.is-open { opacity: 1; }
         .modal-overlay.is-open > div { opacity: 1; transform: translateY(0) scale(1); }
-        .toast-enter { animation: toast-enter 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-        .view-enter { animation: view-enter 260ms ease-out both; }
+        .toast-enter { animation: toast-enter 280ms cubic-bezier(.22, 1, .36, 1) both; }
+        .view-enter { animation: view-enter 300ms cubic-bezier(.22, 1, .36, 1) both; }
         .pull-refresh-indicator {
             position: fixed;
             top: 0;
@@ -107,7 +107,7 @@
             pointer-events: none;
             opacity: 0;
             transform: translate(-50%, -130%);
-            transition: transform 220ms cubic-bezier(.2,.8,.2,1), opacity 150ms ease;
+            transition: transform 220ms cubic-bezier(.22, 1, .36, 1), opacity 220ms cubic-bezier(.22, 1, .36, 1);
             white-space: nowrap;
         }
         .pull-refresh-indicator.is-visible { opacity: 1; }
@@ -142,10 +142,11 @@
             color: #fff;
             opacity: 1;
             transform: scale(1);
-            transition: opacity 520ms ease, transform 520ms cubic-bezier(.2,.8,.2,1), visibility 520ms;
+            transition: opacity 480ms cubic-bezier(.22, 1, .36, 1), transform 480ms cubic-bezier(.22, 1, .36, 1), visibility 480ms;
             pointer-events: auto;
+            will-change: opacity, transform;
         }
-        .pixel-intro.is-finished { opacity: 0; transform: scale(1.06); visibility: hidden; }
+        .pixel-intro.is-finished { opacity: 0; transform: scale(1.02); visibility: hidden; }
         .pixel-intro-scene { position: relative; width: 100%; height: 12rem; overflow: hidden; }
         .pixel-intro-logo {
             position: absolute;
@@ -163,19 +164,11 @@
             left: -5rem;
             width: 4rem;
             height: 5rem;
-            animation: detective-walk 6s linear forwards;
+            animation: detective-walk 6000ms linear both;
+            animation-play-state: paused;
+            will-change: transform;
         }
-        .pixel-intro-skip {
-            position: absolute;
-            right: max(1rem, env(safe-area-inset-right));
-            bottom: max(1rem, env(safe-area-inset-bottom));
-            border: 2px solid #fff;
-            background: rgba(0,0,0,.2);
-            padding: .65rem .85rem;
-            color: #fff;
-            font: 10px 'Press Start 2P', monospace;
-            pointer-events: auto;
-        }
+        .pixel-intro.is-playing .pixel-detective { animation-play-state: running; }
         .pixel-detective .detective-head {
             position: absolute;
             top: .65rem;
@@ -211,7 +204,7 @@
             height: .85rem;
             background: #e2e8f0;
             box-shadow: 1.25rem 0 0 #e2e8f0;
-            animation: detective-legs 180ms steps(2) infinite alternate;
+            animation: detective-legs 180ms steps(2) infinite alternate paused;
         }
         .pixel-detective .detective-glass {
             position: absolute;
@@ -222,13 +215,15 @@
             border: 4px solid #fff;
             border-radius: 50%;
             box-shadow: .65rem .65rem 0 -3px #fbbf24;
-            animation: glass-bounce 450ms ease-in-out infinite alternate;
+            animation: glass-bounce 450ms ease-in-out infinite alternate paused;
         }
+        .pixel-intro.is-playing .detective-legs,
+        .pixel-intro.is-playing .detective-glass { animation-play-state: running; }
         .pixel-intro-sparkle { position: absolute; width: .45rem; height: .45rem; background: #fcd34d; box-shadow: .45rem 0 #fcd34d, 0 .45rem #fcd34d, .45rem .45rem #fcd34d; animation: sparkle-pop 800ms steps(2) infinite alternate; }
         .pixel-intro-sparkle:nth-child(2) { top: 5rem; left: 68%; }
         .pixel-intro-sparkle:nth-child(3) { top: 7rem; left: 85%; animation-delay: 180ms; }
         .pixel-intro-sparkle:nth-child(4) { top: 4.3rem; left: 44%; animation-delay: 350ms; }
-        @keyframes detective-walk { 0% { transform: translateX(0) translateY(0); } 50% { transform: translateX(50vw) translateY(-.35rem); } 100% { transform: translateX(calc(100vw + 6rem)) translateY(-.25rem); } }
+        @keyframes detective-walk { 0% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(50vw, -.35rem, 0); } 100% { transform: translate3d(calc(100vw + 6rem), -.25rem, 0); } }
         @keyframes intro-letter-pop { from { opacity: 0; transform: translateY(.6em) scale(.7); } to { opacity: 1; transform: translateY(0) scale(1); } }
         @keyframes detective-legs { to { transform: translateX(.2rem); } }
         @keyframes glass-bounce { to { transform: translateY(-.3rem) rotate(12deg); } }
@@ -246,7 +241,7 @@
             to { opacity: 1; transform: translateY(0); }
         }
         .tab-active { border-bottom: 2px solid var(--pixel-accent); color: var(--pixel-accent); font-weight: 600; }
-        body:not(.app-entered) > :not(#welcome-screen):not(#toastContainer):not(script) { display: none !important; }
+        body:not(.app-entered) > :not(#welcome-screen):not(#pixel-intro):not(#toastContainer):not(script) { display: none !important; }
         #welcome-screen {
             position: fixed;
             inset: 0;
@@ -354,7 +349,7 @@
             width: .55rem;
             height: .85rem;
             pointer-events: none;
-            animation: celebrate-burst 850ms ease-out forwards;
+            animation: celebrate-burst 850ms cubic-bezier(.22, 1, .36, 1) forwards;
         }
         @keyframes celebrate-burst {
             to { transform: translate(var(--burst-x),var(--burst-y)) rotate(720deg); opacity: 0; }
@@ -412,6 +407,51 @@
             #modal-retrace #retrace-stops {
                 flex: none;
                 overflow: visible;
+            }
+            #modal-chat {
+                box-sizing: border-box;
+                width: 100vw;
+                height: 100vh;
+                height: 100dvh;
+                max-width: 100vw;
+                padding: 0;
+                overflow: hidden;
+                align-items: stretch;
+                justify-content: stretch;
+            }
+            #modal-chat > #chat-modal-panel {
+                box-sizing: border-box;
+                width: 100%;
+                max-width: none;
+                height: 100vh;
+                height: 100dvh;
+                max-height: 100vh;
+                max-height: 100dvh;
+                margin: 0;
+                padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+                overflow-x: hidden;
+                overflow-y: auto;
+                border-radius: 0;
+            }
+            #chat-messages-container {
+                flex: 1 1 0%;
+                min-width: 0;
+                min-height: 180px;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            #modal-chat form,
+            #modal-chat form input {
+                min-width: 0;
+                max-width: 100%;
+            }
+            #modal-chat #chat-input {
+                flex: 1 1 0%;
+                min-width: 0;
+            }
+            #modal-chat form button {
+                flex-shrink: 0;
+                white-space: nowrap;
             }
         }
         html.dark-theme { color-scheme: dark; background: var(--pixel-paper); }
@@ -688,7 +728,7 @@
         }
         button:not(:disabled) {
             box-shadow: 3px 3px 0 var(--pixel-ink);
-            transition: transform 80ms steps(2), box-shadow 80ms steps(2);
+            transition: transform 120ms cubic-bezier(.22, 1, .36, 1);
         }
         button:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--pixel-ink); }
         button:active:not(:disabled) { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--pixel-ink); }
@@ -835,7 +875,6 @@
                 <span class="detective-glass"></span>
             </div>
         </div>
-        <button type="button" class="pixel-intro-skip" onclick="finishIntro()">Skip intro</button>
     </div>
 
     <section id="welcome-screen" aria-labelledby="welcome-title">
@@ -1230,9 +1269,10 @@
                             <p id="handoff-description" class="mt-1 text-xs text-emerald-800">Meet in a safe public place and ask the owner for the temporary 4-digit code. An anonymous finder chat can verify the return; sign in to receive account coin rewards.</p>
                         </div>
                         <button id="handoff-signin-button" type="button" onclick="switchView('settings')" class="hidden rounded-lg border border-emerald-700 bg-white px-3 py-2 text-xs font-bold text-emerald-900">Sign in to earn return coins (optional)</button>
-                        <form onsubmit="verifyHandoff(event, 'handoff-pin-input', 'handoff-verify-button')" class="flex gap-2">
-                            <input id="handoff-pin-input" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" class="min-w-0 flex-1 rounded-lg border border-emerald-300 px-3 py-2 text-sm" placeholder="4-digit code">
-                            <button id="handoff-verify-button" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white" type="submit">Verify &amp; Mark Returned</button>
+                        <p class="text-[11px] text-emerald-800">The PIN expires 1 minute after generation. Ask the owner for a fresh code if it has expired.</p>
+                        <form onsubmit="verifyHandoff(event, 'handoff-pin-input', 'handoff-verify-button')" class="flex flex-wrap gap-2">
+                            <input id="handoff-pin-input" required inputmode="numeric" pattern="[0-9]{4}" maxlength="12" oninput="normalizeHandoffPinInput(this)" autocomplete="one-time-code" class="min-w-[96px] flex-1 rounded-lg border border-emerald-300 px-3 py-2 text-sm" placeholder="4-digit code">
+                            <button id="handoff-verify-button" class="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white" type="submit">Verify &amp; Return</button>
                         </form>
                     </section>
                 </div>
@@ -1979,8 +2019,8 @@
 
     <!-- Secure Chat Modal (Owner <-> Finder Relay) -->
     <div id="modal-chat" class="modal-overlay fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 flex flex-col h-[500px]">
-            <div class="flex justify-between items-center border-b pb-3">
+        <div id="chat-modal-panel" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 flex flex-col h-[500px]">
+            <div class="flex min-w-0 justify-between items-center border-b pb-3">
                 <div>
                     <h3 id="chat-modal-title" class="font-bold text-base text-slate-900">Secure Relay Chat</h3>
                     <p id="chat-modal-subtitle" class="text-xs text-slate-500">Anonymous messaging with finder</p>
@@ -1989,22 +2029,14 @@
             </div>
 
             <!-- Messages Stream -->
-            <div id="chat-messages-container" class="flex-1 overflow-y-auto p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+            <div id="chat-messages-container" class="min-h-[180px] min-w-0 flex-1 overflow-y-auto p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
                 <!-- Chat Bubbles -->
             </div>
 
-            <section id="chat-handoff-verification" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2" aria-label="Verify item return">
-                <p class="text-xs font-bold text-emerald-950">Confirm Item Returned (Enter Owner’s 4-Digit PIN)</p>
-                <form onsubmit="verifyHandoff(event, 'chat-handoff-pin-input', 'chat-handoff-verify-button')" class="flex gap-2">
-                    <input id="chat-handoff-pin-input" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" placeholder="4-digit PIN" class="min-w-0 flex-1 rounded-lg border border-emerald-300 px-3 py-2 text-sm">
-                    <button id="chat-handoff-verify-button" type="submit" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Verify &amp; Mark Item Returned</button>
-                </form>
-            </section>
-
             <!-- Chat Input Box -->
-            <form onsubmit="handleSendChatMessage(event)" class="flex gap-2 pt-2 border-t">
-                <input type="text" id="chat-input" required placeholder="Type reply to finder..." class="flex-1 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500 outline-none">
-                <button type="submit" class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg text-sm flex items-center gap-1">
+            <form onsubmit="handleSendChatMessage(event)" class="flex min-w-0 gap-2 pt-2 border-t">
+                <input type="text" id="chat-input" required placeholder="Type reply to finder..." class="min-w-0 flex-1 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500 outline-none">
+                <button type="submit" class="shrink-0 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg text-sm flex items-center gap-1">
                     <i class="fa-solid fa-paper-plane"></i> Send
                 </button>
             </form>
@@ -2021,6 +2053,15 @@
                 </div>
                 <p class="text-[10px] text-slate-400">Shares a Google Maps search link in this chat. Choose a public place and avoid sharing your home address.</p>
             </form>
+
+            <section id="chat-handoff-verification" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2" aria-label="Verify item return">
+                <p class="text-xs font-bold text-emerald-950">Confirm Item Returned (Enter Owner’s 4-Digit PIN)</p>
+                <p class="text-[11px] text-emerald-800">PINs expire 1 minute after generation. The countdown appears on the owner’s PIN message.</p>
+                <form onsubmit="verifyHandoff(event, 'chat-handoff-pin-input', 'chat-handoff-verify-button')" class="flex min-w-0 gap-2">
+                    <input id="chat-handoff-pin-input" required inputmode="numeric" pattern="[0-9]{4}" maxlength="12" oninput="normalizeHandoffPinInput(this)" autocomplete="one-time-code" placeholder="4-digit PIN" class="min-w-[96px] flex-1 rounded-lg border border-emerald-300 px-3 py-2 text-sm">
+                    <button id="chat-handoff-verify-button" type="submit" class="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Verify &amp; Return</button>
+                </form>
+            </section>
         </div>
     </div>
 
@@ -2049,6 +2090,7 @@
         let legacySyncWarningShown = false;
         let cameraStream = null;
         const generatedHandoffPins = new Map();
+        let handoffCountdownTimer = null;
         let cameraScanFrame = 0;
         let cameraScanLastAt = 0;
         let qrBarcodeDetector = null;
@@ -2876,6 +2918,47 @@
                 return;
             }
             input.value = String(value);
+        }
+
+        function normalizeHandoffPinInput(input) {
+            const normalized = input.value.normalize('NFKC').replace(/\s+/g, '').replace(/\D/g, '').slice(0, 4);
+            if (input.value !== normalized) input.value = normalized;
+        }
+
+        function formatReturnPinCountdown(milliseconds) {
+            const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+            const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+            const seconds = String(totalSeconds % 60).padStart(2, '0');
+            return `${minutes}:${seconds}`;
+        }
+
+        function updateReturnPinCountdowns() {
+            document.querySelectorAll('[data-return-pin-countdown]').forEach(element => {
+                if (!element.dataset.returnPinCountdown) return;
+                const expiresAt = Number(element.dataset.expiresAt);
+                if (!Number.isFinite(expiresAt)) return;
+                const remaining = expiresAt - Date.now();
+                const pinState = generatedHandoffPins.get(element.dataset.itemId);
+                if (remaining <= 0) {
+                    if (pinState) pinState.expired = true;
+                    element.textContent = element.dataset.itemId
+                        ? 'PIN expired. Generate a new one.'
+                        : 'PIN expired. Ask the owner to send a new one.';
+                    if (element.dataset.itemId) {
+                        document.getElementById(`handoff-send-pin-${element.dataset.itemId}`)?.classList.add('hidden');
+                    }
+                    return;
+                }
+                const pinNotice = pinState ? ` Share code ${pinState.pin} with the finder.` : '';
+                element.textContent = `PIN expires in ${formatReturnPinCountdown(remaining)}.${pinNotice}`;
+            });
+        }
+
+        function startReturnPinCountdowns() {
+            updateReturnPinCountdowns();
+            if (handoffCountdownTimer === null) {
+                handoffCountdownTimer = window.setInterval(updateReturnPinCountdowns, 1000);
+            }
         }
 
         async function fetchWithTimeout(url, options, timeoutMessage) {
@@ -4126,11 +4209,17 @@
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || 'Could not create a handoff code.');
-                generatedHandoffPins.set(item.id, { pin: result.pin, expiresAt: result.expiresAt });
+                if (!result.expiresAt || !Number.isFinite(Date.parse(result.expiresAt))) {
+                    throw new Error('The cloud service did not return a valid PIN expiration time.');
+                }
+                generatedHandoffPins.set(item.id, { pin: result.pin, expiresAt: result.expiresAt, expired: false });
                 const output = document.getElementById(`handoff-pin-${item.id}`);
-                output.textContent = `Share code ${result.pin} with the finder. Expires ${new Date(result.expiresAt).toLocaleTimeString()}.`;
+                output.dataset.returnPinCountdown = 'true';
+                output.dataset.expiresAt = String(Date.parse(result.expiresAt));
+                output.dataset.itemId = item.id;
                 document.getElementById(`handoff-send-pin-${item.id}`)?.classList.remove('hidden');
-                showToast('One-time handoff code created. Share it directly with the finder.', 'success');
+                startReturnPinCountdowns();
+                showToast('One-time return PIN created. It is valid for 1 minute; share it promptly.', 'success');
             } catch (error) {
                 showToast(error.message || 'Could not create a handoff code.', 'error');
             }
@@ -4141,6 +4230,12 @@
             const generatedPin = generatedHandoffPins.get(itemId);
             if (!item || !generatedPin) {
                 showToast('Generate a return PIN before sending it in chat.', 'warning');
+                return;
+            }
+            if (generatedPin.expired || Date.parse(generatedPin.expiresAt) <= Date.now()) {
+                generatedPin.expired = true;
+                document.getElementById(`handoff-send-pin-${itemId}`)?.classList.add('hidden');
+                showToast('This return PIN has expired. Generate a fresh one before sending it.', 'warning');
                 return;
             }
             const alert = alerts.find(entry =>
@@ -4154,7 +4249,10 @@
             }
             try {
                 openChatModal(alert.id, 'owner');
-                await sendRemoteChatMessage(alert, `The owner’s one-time return PIN is ${generatedPin.pin}. It expires at ${new Date(generatedPin.expiresAt).toLocaleTimeString()}. Please enter it in the return verification card after we meet safely.`);
+                await sendRemoteChatMessage(
+                    alert,
+                    `Return PIN: ${generatedPin.pin}\nExpires at: ${new Date(generatedPin.expiresAt).toISOString()}\nEnter this within 1 minute of generation and meet in a safe public place.`
+                );
                 showToast('Return PIN sent in the anonymous finder chat.', 'success');
             } catch (error) {
                 showToast(error.message || 'Could not send the return PIN in chat.', 'error');
@@ -4403,11 +4501,31 @@
             intro.setAttribute('aria-hidden', 'true');
         }
 
-        if (appSettings.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            finishIntro();
-        } else {
-            window.setTimeout(finishIntro, 6000);
+        function playWelcomeIntro() {
+            const intro = document.getElementById('pixel-intro');
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+            if (appSettings.reducedMotion || prefersReducedMotion.matches) {
+                finishIntro();
+                return;
+            }
+
+            const duration = 6000;
+            const tick = (startedAt, timestamp) => {
+                if (intro.classList.contains('is-finished')) return;
+                if (timestamp - startedAt >= duration) {
+                    finishIntro();
+                    return;
+                }
+                window.requestAnimationFrame(nextTimestamp => tick(startedAt, nextTimestamp));
+            };
+
+            window.requestAnimationFrame(startedAt => {
+                intro.classList.add('is-playing');
+                window.requestAnimationFrame(timestamp => tick(startedAt, timestamp));
+            });
         }
+
+        playWelcomeIntro();
 
         // Switch Main Views
         function switchView(viewName) {
@@ -4928,8 +5046,8 @@
                                     <button onclick="generateHandoffPin('${item.id}')" class="w-full py-1.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold">
                                         <i class="fa-solid fa-key mr-1"></i> Generate one-time return PIN
                                     </button>
-                                    <p id="handoff-pin-${item.id}" class="text-xs font-semibold text-emerald-800" aria-live="polite">${generatedPin ? `Share code ${escapeHtml(generatedPin.pin)} with the finder. Expires ${escapeHtml(new Date(generatedPin.expiresAt).toLocaleTimeString())}.` : ''}</p>
-                                    <button id="handoff-send-pin-${item.id}" type="button" onclick="sendHandoffPinInChat('${item.id}')" class="${generatedPin ? '' : 'hidden'} w-full py-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-lg text-xs font-semibold">
+                                    <p id="handoff-pin-${item.id}" class="text-xs font-semibold text-emerald-800" aria-live="polite" data-return-pin-countdown="${generatedPin && !generatedPin.expired ? 'true' : ''}" data-expires-at="${generatedPin ? Date.parse(generatedPin.expiresAt) : ''}" data-item-id="${item.id}">${generatedPin ? generatedPin.expired ? 'PIN expired. Generate a new one.' : `PIN expires in ${formatReturnPinCountdown(Date.parse(generatedPin.expiresAt) - Date.now())}. Share code ${escapeHtml(generatedPin.pin)} with the finder.` : ''}</p>
+                                    <button id="handoff-send-pin-${item.id}" type="button" onclick="sendHandoffPinInChat('${item.id}')" class="${generatedPin && !generatedPin.expired ? '' : 'hidden'} w-full py-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-lg text-xs font-semibold">
                                         <i class="fa-solid fa-paper-plane mr-1"></i> Send PIN in Chat
                                     </button>
                                 ` : '<p class="text-[11px] text-slate-500">Secure PIN handoff requires a cloud-backed QR tag.</p>'}
@@ -7470,17 +7588,29 @@
                 return;
             }
 
-            container.innerHTML = alert.messages.map(msg => `
-                <div class="flex flex-col ${msg.sender === 'owner' ? 'items-end' : 'items-start'}">
-                    <div class="max-w-xs sm:max-w-md p-3 rounded-xl text-xs ${msg.sender === 'owner' ? 'bg-primary-600 text-white rounded-br-none' : 'bg-white border text-slate-800 rounded-bl-none shadow-sm'}">
-                        <p class="font-bold text-[10px] opacity-75 mb-0.5">${msg.sender === activeChatSender ? 'You' : (msg.sender === 'owner' ? 'Owner' : 'Anonymous Finder')}</p>
-                        <p>${escapeHtml(msg.text)}</p>
-                        ${isSafeMeetingUrl(msg.meetingUrl) ? `<a href="${escapeHtml(msg.meetingUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 mt-2 underline font-semibold"><i class="fa-solid fa-map-location-dot"></i> Open meeting point in Google Maps</a>` : ''}
+            container.innerHTML = alert.messages.map(msg => {
+                const pinExpiry = getReturnPinExpiryTimestamp(msg.text);
+                return `
+                    <div class="flex flex-col ${msg.sender === 'owner' ? 'items-end' : 'items-start'}">
+                        <div class="max-w-xs sm:max-w-md p-3 rounded-xl text-xs ${msg.sender === 'owner' ? 'bg-primary-600 text-white rounded-br-none' : 'bg-white border text-slate-800 rounded-bl-none shadow-sm'}">
+                            <p class="font-bold text-[10px] opacity-75 mb-0.5">${msg.sender === activeChatSender ? 'You' : (msg.sender === 'owner' ? 'Owner' : 'Anonymous Finder')}</p>
+                            <p class="whitespace-pre-line">${escapeHtml(msg.text)}</p>
+                            ${pinExpiry ? `<p class="mt-1 text-[10px] font-bold" data-return-pin-countdown="true" data-expires-at="${pinExpiry}"></p>` : ''}
+                            ${isSafeMeetingUrl(msg.meetingUrl) ? `<a href="${escapeHtml(msg.meetingUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 mt-2 underline font-semibold"><i class="fa-solid fa-map-location-dot"></i> Open meeting point in Google Maps</a>` : ''}
+                        </div>
+                        <span class="text-[9px] text-slate-400 mt-1 px-1">${msg.time}</span>
                     </div>
-                    <span class="text-[9px] text-slate-400 mt-1 px-1">${msg.time}</span>
-                </div>
-            `).join('');
+                `;
+            }).join('');
+            if (container.querySelector('[data-return-pin-countdown]')) startReturnPinCountdowns();
             container.scrollTop = container.scrollHeight;
+        }
+
+        function getReturnPinExpiryTimestamp(message) {
+            const match = /^Return PIN:\s*\d{4}\r?\nExpires at:\s*(\S+)/i.exec(String(message || ''));
+            if (!match) return null;
+            const expiresAt = Date.parse(match[1]);
+            return Number.isFinite(expiresAt) ? expiresAt : null;
         }
 
         async function handleShareMeetingPoint(event) {
