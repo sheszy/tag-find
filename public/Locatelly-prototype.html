@@ -870,7 +870,7 @@
     </section>
 
     <!-- Toast / Notification Container -->
-    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"></div>
     <div id="pull-refresh-indicator" class="pull-refresh-indicator" role="status" aria-live="polite">
         <span class="pixel-refresh-glass" aria-hidden="true"></span>
         <span id="pull-refresh-label">Pull to refresh</span>
@@ -7437,14 +7437,22 @@
             const toast = document.createElement('div');
             
             let bg = 'bg-slate-900 text-white';
+            let icon = 'fa-circle-info';
             if (type === 'success') bg = 'bg-emerald-600 text-white';
-            if (type === 'warning') bg = 'bg-amber-600 text-white';
-            if (type === 'error') bg = 'bg-red-600 text-white';
+            if (type === 'success') icon = 'fa-circle-check';
+            if (type === 'warning') {
+                bg = 'bg-amber-600 text-white';
+                icon = 'fa-triangle-exclamation';
+            }
+            if (type === 'error') {
+                bg = 'bg-red-600 text-white';
+                icon = 'fa-circle-exclamation';
+            }
 
             toast.className = `toast-enter p-4 rounded-xl shadow-xl ${bg} text-xs font-semibold flex items-center justify-between gap-3 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
             toast.innerHTML = `
-                <span><i class="fa-solid fa-circle-check mr-1.5"></i> ${escapeHtml(message)}</span>
-                <button onclick="this.parentElement.remove()" class="opacity-70 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>
+                <span class="min-w-0 flex-1 break-words"><i class="fa-solid ${icon} mr-1.5"></i> ${escapeHtml(message)}</span>
+                <button onclick="this.parentElement.remove()" class="shrink-0 p-1 opacity-70 hover:opacity-100" aria-label="Dismiss notification"><i class="fa-solid fa-xmark"></i></button>
             `;
 
             container.appendChild(toast);

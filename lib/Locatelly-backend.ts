@@ -101,6 +101,15 @@ export async function supabaseRest<T>(
     const detail = await response.text();
     console.error("Supabase request failed:", response.status, detail);
     const errorCode = /"code"\s*:\s*"([A-Z0-9]+)"/i.exec(detail)?.[1];
+    let supabaseMessage = "";
+    try {
+      const payload: unknown = JSON.parse(detail);
+      if (payload && typeof payload === "object" && "message" in payload && typeof payload.message === "string") {
+        supabaseMessage = payload.message;
+      }
+    } catch (error) {
+      console.warn("Supabase returned a non-JSON error response.", error);
+    }
     if (detail.includes("rate limit exceeded")) {
       throw new SupabaseRequestError("Too many requests. Please wait and try again later.", 429, errorCode);
     }
@@ -114,7 +123,50 @@ export async function supabaseRest<T>(
         errorCode,
       );
     }
-    throw new SupabaseRequestError("The cloud service could not complete the request.", 502, errorCode);
+    if (errorCode === "P0001") {
+      const knownFunctionErrors: Record<string, { message: string; status: number }> = {
+        "invalid finder report": {
+          message: "The finder report was rejected. Check that the message and optional coordinates are valid.",
+          status: 400,
+        },
+        "invalid legacy finder report": {
+          message: "The offline QR report was rejected because its item details or report fields are incomplete.",
+          status: 400,
+        },
+        "invalid finder account": {
+          message: "The finder account could not be verified. Sign in again or send the report anonymously.",
+          status: 400,
+        },
+        "item not found": {
+          message: "This QR item is no longer available in the cloud. Rescan the current tag or ask the owner to sync it.",
+          status: 404,
+        },
+      };
+      const knownError = knownFunctionErrors[supabaseMessage];
+      if (knownError) {
+        throw new SupabaseRequestError(knownError.message, knownError.status, errorCode);
+      }
+    }
+    if (["23502", "23503", "23514"].includes(errorCode || "")) {
+      throw new SupabaseRequestError(
+        `The cloud database rejected a report field or relationship (${errorCode}). Verify the latest Supabase migrations are applied.`,
+        502,
+        errorCode,
+      );
+    }
+    if (errorCode === "42501") {
+      throw new SupabaseRequestError(
+        "The cloud server is missing permission for this operation. Verify its service-role key and database grants.",
+        503,
+        errorCode,
+      );
+    }
+    const diagnostic = errorCode ? ` (Supabase error ${errorCode})` : ` (HTTP ${response.status})`;
+    throw new SupabaseRequestError(
+      `The cloud service could not complete the request${diagnostic}.`,
+      502,
+      errorCode,
+    );
   }
 
   if (response.status === 204) return undefined as T;
