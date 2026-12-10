@@ -228,7 +228,7 @@ begin
   end if;
 
   return query
-    insert into public.finder_reports (item_id, notes, coords, claim_session_id)
+    insert into public.finder_reports (item_id, note, coords, claim_session_id)
     values (p_item_id, trim(p_notes), coalesce(trim(p_coords), ''), v_claim_session_id)
     returning *;
 end;

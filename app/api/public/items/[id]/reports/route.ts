@@ -7,12 +7,15 @@ export const runtime = "nodejs";
 type ReportRow = {
   id: string;
   item_id: string;
-  notes: string;
+  note?: string;
+  notes?: string;
   coords: string;
   claim_session_id: string | null;
   photo_data_url: string;
   created_at: string;
 };
+
+type FinderReportResponse = Omit<ReportRow, "note" | "notes"> & { notes: string };
 
 type FinderSnapshot = {
   name?: unknown;
@@ -41,7 +44,7 @@ export async function POST(
     return NextResponse.json({ error: "Item not found." }, { status: 404 });
   }
 
-  let body: { notes?: unknown; coords?: unknown; photoDataUrl?: unknown; snapshot?: unknown };
+  let body: { notes?: unknown; note?: unknown; coords?: unknown; photoDataUrl?: unknown; snapshot?: unknown };
   try {
     const parsed: unknown = await request.json();
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -52,9 +55,10 @@ export async function POST(
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
+  const submittedNotes = body.notes ?? body.note;
   if (
-    typeof body.notes !== "string" || body.notes.trim().length < 2 ||
-    body.notes.length > 1000 ||
+    typeof submittedNotes !== "string" || submittedNotes.trim().length < 2 ||
+    submittedNotes.length > 1000 ||
     (body.coords !== undefined && (typeof body.coords !== "string" || (body.coords !== "" && !isValidCoordinates(body.coords)))) ||
     (body.photoDataUrl !== undefined && typeof body.photoDataUrl !== "string") ||
     (body.snapshot !== undefined && (!body.snapshot || typeof body.snapshot !== "object" || Array.isArray(body.snapshot)))
@@ -111,7 +115,7 @@ export async function POST(
               p_category: snapshot?.category,
               p_owner_name: snapshot?.owner,
               p_is_lost: snapshot?.isLost,
-              p_notes: body.notes.trim(),
+              p_notes: submittedNotes.trim(),
               p_coords: typeof body.coords === "string" ? body.coords.trim() : "",
               p_photo_data_url: photoDataUrl,
               p_ip_hash: hashRateLimitKey(`finder-report:${clientAddress}`),
@@ -120,7 +124,7 @@ export async function POST(
             }
           : {
               p_item_id: itemId,
-              p_notes: body.notes.trim(),
+              p_notes: submittedNotes.trim(),
               p_coords: typeof body.coords === "string" ? body.coords.trim() : "",
               p_photo_data_url: photoDataUrl,
               p_ip_hash: hashRateLimitKey(`finder-report:${clientAddress}`),
@@ -130,7 +134,8 @@ export async function POST(
       },
     );
     if (!reports[0]) throw new Error("The cloud service did not return the saved finder report.");
-    return NextResponse.json({ report: reports[0], itemId: reports[0].item_id, finderAccessToken }, { status: 201 });
+    const report = toFinderReportResponse(reports[0]);
+    return NextResponse.json({ report, itemId: reports[0].item_id, finderAccessToken }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not send this finder report.";
     const status = error instanceof BackendNotConfiguredError ? 503
@@ -167,12 +172,12 @@ export async function GET(
 
     const reportsQuery = new URLSearchParams({
       item_id: `eq.${id}`,
-      select: "id,item_id,notes,coords,photo_data_url,claim_session_id,created_at",
+      select: "id,item_id,note,coords,photo_data_url,claim_session_id,created_at",
       order: "created_at.desc",
       limit: "100",
     });
     const reports = await supabaseRest<ReportRow[]>(`finder_reports?${reportsQuery}`);
-    return NextResponse.json({ reports });
+    return NextResponse.json({ reports: reports.map(toFinderReportResponse) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not load finder reports.";
     const status = error instanceof BackendNotConfiguredError ? 503
@@ -180,4 +185,9 @@ export async function GET(
     return NextResponse.json({ error: message }, { status });
   }
 
+}
+
+function toFinderReportResponse(row: ReportRow): FinderReportResponse {
+  const { note, notes, ...report } = row;
+  return { ...report, notes: note ?? notes ?? "" };
 }

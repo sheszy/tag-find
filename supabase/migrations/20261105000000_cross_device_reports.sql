@@ -15,7 +15,7 @@ create table if not exists public.tag_items (
 create table if not exists public.finder_reports (
   id uuid primary key default gen_random_uuid(),
   item_id uuid not null references public.tag_items(id) on delete cascade,
-  notes text not null check (char_length(notes) between 2 and 1000),
+  note text not null check (char_length(note) between 2 and 1000),
   coords text not null default '' check (char_length(coords) <= 64),
   created_at timestamptz not null default now()
 );
@@ -104,7 +104,7 @@ begin
   end if;
 
   return query
-    insert into public.finder_reports (item_id, notes, coords)
+    insert into public.finder_reports (item_id, note, coords)
     values (p_item_id, trim(p_notes), coalesce(trim(p_coords), ''))
     returning *;
 end;

@@ -109,7 +109,7 @@ begin
 
   return query
     insert into public.finder_reports (
-      item_id, notes, coords, photo_data_url, claim_session_id
+      item_id, note, coords, photo_data_url, claim_session_id
     )
     values (
       p_item_id,
@@ -182,7 +182,7 @@ begin
     for update;
   if found then
     return query
-      select report.id, report.item_id, report.notes, report.coords,
+      select report.id, report.item_id, report.note, report.coords,
         report.photo_data_url, report.claim_session_id, report.created_at
       from public.submit_finder_report(
         v_item_id, p_notes, p_coords, p_photo_data_url, p_ip_hash,
@@ -308,7 +308,7 @@ begin
       v_pending_report.finder_user_id, v_pending_report.finder_token_hash
     );
     insert into public.finder_reports (
-      id, item_id, notes, coords, photo_data_url, claim_session_id, created_at
+      id, item_id, note, coords, photo_data_url, claim_session_id, created_at
     )
     values (
       v_pending_report.id, v_item_id, v_pending_report.notes, v_pending_report.coords,
