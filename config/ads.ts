@@ -1,9 +1,9 @@
 export const adConfig = {
   enabled: true,
   title: "Explore the Locatelly membership",
-  imageUrl: "/Locatelly-512.png",
-  ctaText: "See member perks",
+  imageUrl: "/promo-banner.png",
+  ctaText: "Be a VIP",
   ctaUrl: "/Locatelly-prototype.html?view=shop",
-  frequencyMinutes: 60,
-  cooldownMinutes: 60,
+  frequencyMinutes: 5,
+  cooldownMinutes: 5,
 } as const;

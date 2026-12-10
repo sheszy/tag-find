@@ -54,9 +54,11 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <!-- QRCode.js Library -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
         html { scroll-behavior: smooth; }
         body { font-family: 'Inter', sans-serif; }
@@ -326,6 +328,7 @@
             font-size: .75rem;
             line-height: 1.5;
         }
+        #retrace-map { height: 15rem; min-height: 15rem; }
         .finder-quick-actions { display: none; }
         #modal-add-item form > div:last-child {
             position: sticky;
@@ -397,6 +400,19 @@
             .finder-focus .app-mobile-tabbar { display: none; }
             .finder-focus { padding-bottom: 6rem; }
             .recovery-step { font-size: .55rem; }
+        }
+        @media (max-width: 768px) {
+            #modal-retrace > #retrace-modal-panel {
+                max-height: 85vh;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                overscroll-behavior: contain;
+            }
+            #modal-retrace .retrace-modal-content,
+            #modal-retrace #retrace-stops {
+                flex: none;
+                overflow: visible;
+            }
         }
         html.dark-theme { color-scheme: dark; background: var(--pixel-paper); }
         html.dark-theme body { background: var(--pixel-paper); color: var(--pixel-page-foreground, #e2e8f0); }
@@ -1157,6 +1173,9 @@
                     <button id="finder-chat-button" type="button" onclick="openFinderChat()" class="w-full py-2.5 bg-accent-50 border border-accent-200 hover:bg-accent-100 text-accent-700 font-semibold rounded-xl text-xs flex items-center justify-center gap-2">
                         <i class="fa-solid fa-comments"></i> Chat with Owner
                     </button>
+                    <button id="finder-ping-owner-button" type="button" onclick="pingOwnerNow()" class="w-full py-2.5 bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-800 font-bold rounded-xl text-xs flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-bell"></i> Ping Owner Now
+                    </button>
 
                     <!-- Form to Notify Owner -->
                     <form id="finder-form" onsubmit="handleFinderNotifySubmit(event)" class="space-y-4">
@@ -1175,9 +1194,13 @@
                         <div>
                             <button type="button" onclick="attachGPSLocation()" id="btn-gps" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2 border border-slate-300 transition-colors">
                                 <i class="fa-solid fa-location-crosshairs text-slate-500"></i>
-                                <span id="gps-status-text">Attach My Current GPS Location</span>
+                                <span id="gps-status-text">Use My GPS</span>
                             </button>
                             <input type="hidden" id="finder-coords" name="coords">
+                            <div id="finder-map-preview" class="hidden mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                                <iframe id="finder-map-frame" class="block h-56 w-full border-0" title="Map showing the finder GPS location" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                                <p class="bg-white px-3 py-2 text-[10px] leading-relaxed text-slate-500">Google Maps receives the coordinates to display this preview. Sharing your GPS location is optional.</p>
+                            </div>
                         </div>
 
                         <div>
@@ -1789,7 +1812,7 @@
 
     <!-- Lost Item Retrace Path Modal -->
     <div id="modal-retrace" class="modal-overlay fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] p-6 shadow-2xl flex flex-col gap-4 overflow-hidden">
+        <div id="retrace-modal-panel" class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] p-6 shadow-2xl flex flex-col gap-4 overflow-hidden">
             <div class="flex justify-between items-center border-b pb-3">
                 <div>
                     <h3 id="retrace-title" class="font-bold text-slate-900 text-lg">Retrace Path</h3>
@@ -1798,7 +1821,7 @@
                 <button onclick="closeModal('modal-retrace')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 overflow-y-auto min-h-0 flex-1">
+            <div class="retrace-modal-content grid grid-cols-1 lg:grid-cols-2 gap-3 overflow-y-auto min-h-0 flex-1">
                 <section class="p-4 border border-slate-200 rounded-xl bg-slate-50 space-y-3">
                     <div class="flex items-start justify-between gap-3">
                         <div>
@@ -1829,11 +1852,22 @@
 
                 <section class="p-4 border border-slate-200 rounded-xl bg-white space-y-2">
                     <div>
-                        <h4 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-fire text-orange-500 mr-1"></i> Your checkpoint heatmap</h4>
-                        <p class="text-[11px] text-slate-500 mt-1">GPS stops and verified scans for this item, stored in this browser.</p>
+                        <h4 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-map-location-dot text-orange-500 mr-1"></i> Live checkpoint map</h4>
+                        <p class="text-[11px] text-slate-500 mt-1">Saved stops and your live GPS breadcrumb. Location tracking starts only when you tap Use My GPS.</p>
                     </div>
-                    <div id="retrace-heatmap" class="w-full rounded-lg border border-slate-100 bg-slate-50 overflow-hidden"></div>
-                    <p id="retrace-heatmap-caption" class="text-[10px] text-slate-500">No GPS checkpoints to map yet.</p>
+                    <div id="retrace-map" class="w-full rounded-lg border border-slate-200 bg-slate-100 overflow-hidden" role="application" aria-label="Interactive map showing saved stops and live GPS movement"></div>
+                    <p id="retrace-map-caption" class="text-[10px] text-slate-500">Allow location when prompted to center the map and start a live route.</p>
+                </section>
+
+                <section class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 lg:col-span-2">
+                <h4 class="text-sm font-bold text-indigo-950"><i class="fa-solid fa-route mr-1"></i> How to Navigate / Path Tracer Guidelines</h4>
+                <ol class="mt-3 space-y-2 text-xs leading-relaxed text-indigo-950">
+                    <li><strong>1. Add your route history.</strong> Enter the time and place for each location you visited; use <strong>Use My GPS</strong> to add an exact stop.</li>
+                    <li><strong>2. Start the live path.</strong> Allow location access when asked. The map centers on you and draws a breadcrumb as your position changes; saved GPS stops appear as markers.</li>
+                    <li><strong>3. Follow hot and cold clues.</strong> Use the nearest-stop distance as a guide (Hot ≤ 20 m, Warm ≤ 100 m, Cold &gt; 100 m). GPS accuracy varies, so check the displayed accuracy and surroundings.</li>
+                    <li><strong>4. Search and update stops.</strong> Open Google Maps directions for a saved stop, mark places clear or searching as you check them, and add new stops along the way. Close Retrace Path to stop live GPS tracking.</li>
+                </ol>
+                <p class="mt-2 text-[10px] leading-relaxed text-indigo-800">Path Tracer is a search aid, not turn-by-turn navigation. Map tiles come from OpenStreetMap; Google Maps directions open separately for each saved stop.</p>
                 </section>
             </div>
 
@@ -1850,7 +1884,7 @@
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2">
                     <input id="retrace-coords" type="text" maxlength="80" placeholder="GPS coordinates (optional)" class="flex-1 text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white">
-                    <button type="button" onclick="captureRetraceLocation()" class="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-xs font-semibold text-slate-700 whitespace-nowrap">
+                    <button id="retrace-use-gps" type="button" onclick="captureRetraceLocation()" class="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-xs font-semibold text-slate-700 whitespace-nowrap">
                         <i class="fa-solid fa-location-crosshairs mr-1"></i> Use My GPS
                     </button>
                     <button type="submit" class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-semibold whitespace-nowrap">
@@ -1934,7 +1968,13 @@
         let qrScannerCanvas = null;
         let retraceArStream = null;
         let retraceWatchId = null;
+        let retraceMapWatchId = null;
         let retraceCurrentPosition = null;
+        let retraceBreadcrumb = [];
+        let retraceMap = null;
+        let retraceSavedMarkers = null;
+        let retraceBreadcrumbLine = null;
+        let retraceCurrentMarker = null;
         let retraceHeading = null;
         let retraceOrientationHandler = null;
         const DEFAULT_APP_SETTINGS = { compact: false, reducedMotion: false, theme: 'system' };
@@ -1973,7 +2013,7 @@
                 language: 'Language', owner: 'Property of', safe: 'SAFE ITEM', lost: 'ITEM REPORTED LOST',
                 ownerMessage: 'Message from Owner', contact: 'Owner Direct Contact Details', chat: 'Chat with Owner',
                 formTitle: 'Send Anonymous Notice to Owner', privacy: 'Your identity is protected. The owner receives your anonymous message and optional GPS pin. Your name and contact details are not requested.',
-                gps: 'Attach My Current GPS Location', notes: 'Where is the item right now? / Message *',
+                gps: 'Use My GPS', notes: 'Where is the item right now? / Message *',
                 photo: 'Photo of the item or where you left it (optional)', send: 'Notify Owner Now',
                 handoff: 'Verify a secure handoff', handoffText: 'Meet in a safe public place and ask the owner for the temporary 4-digit code. Sign in before verifying: success marks the item returned and awards 100 coins to your account.',
                 handoffSignIn: 'Sign in to earn return coins',
@@ -4581,16 +4621,47 @@
             canvas.height = Math.max(1, Math.round(height * scale));
             const context = canvas.getContext('2d', { willReadFrequently: true });
             if (!context) throw new Error('Image decoding is unavailable in this browser.');
-            context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+            const decodeCanvas = () => {
+                const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+                return window.jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' })?.data || '';
+            };
+            context.drawImage(source, 0, 0, width, height, 0, 0, canvas.width, canvas.height);
+            let decoded = decodeCanvas();
+            if (decoded) return decoded;
+
+            const cropWidth = width * 0.72;
+            const cropHeight = height * 0.72;
+            const cropX = (width - cropWidth) / 2;
+            const cropY = (height - cropHeight) / 2;
+            const cropScale = Math.min(1.75, maxDimension / Math.max(cropWidth, cropHeight));
+            canvas.width = Math.max(1, Math.round(cropWidth * cropScale));
+            canvas.height = Math.max(1, Math.round(cropHeight * cropScale));
+            context.drawImage(source, cropX, cropY, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+            decoded = decodeCanvas();
+            if (decoded) return decoded;
+
             const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-            return window.jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' })?.data || '';
+            for (const threshold of [128, 170, 205]) {
+                const contrasted = new Uint8ClampedArray(pixels.data);
+                for (let index = 0; index < contrasted.length; index += 4) {
+                    const gray = Math.round(0.299 * pixels.data[index] + 0.587 * pixels.data[index + 1] + 0.114 * pixels.data[index + 2]);
+                    const value = gray >= threshold ? 255 : 0;
+                    contrasted[index] = value;
+                    contrasted[index + 1] = value;
+                    contrasted[index + 2] = value;
+                }
+                decoded = window.jsQR(contrasted, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' })?.data || '';
+                if (decoded) return decoded;
+            }
+            return '';
         }
 
         async function scanCameraFrame() {
             if (!cameraStream) return;
             const video = document.getElementById('scanner-video');
             const now = performance.now();
-            if (now - cameraScanLastAt < 160) {
+            if (now - cameraScanLastAt < 80) {
                 cameraScanFrame = requestAnimationFrame(scanCameraFrame);
                 return;
             }
@@ -4809,13 +4880,24 @@
         function openRetraceModal(itemId) {
             const item = items.find(i => i.id === itemId);
             if (!item || !item.isLost) return;
+            stopRetraceLocationWatch();
             activeRetraceItemId = itemId;
+            retraceCurrentPosition = null;
+            retraceBreadcrumb = [];
             document.getElementById('retrace-title').textContent = `Retrace Path - ${item.name}`;
             document.getElementById('retrace-time').value = getCurrentTimeValue();
             document.getElementById('retrace-location').value = '';
             document.getElementById('retrace-coords').value = '';
             renderRetraceStops();
             openModal('modal-retrace');
+            window.requestAnimationFrame(() => {
+                if (!retraceMap) return;
+                retraceMap.invalidateSize();
+                const stops = (item.retraceStops || []).map(parseRetraceCoordinates).filter(Boolean);
+                if (stops.length) {
+                    retraceMap.fitBounds(stops.map(stop => [stop.latitude, stop.longitude]), { padding: [24, 24], maxZoom: 16 });
+                }
+            });
         }
 
         function renderRetraceStops() {
@@ -4824,7 +4906,7 @@
             if (!item || !container) return;
 
             const stops = item.retraceStops || [];
-            renderRetraceHeatmap(stops);
+            renderRetraceMap(stops);
             renderRetraceProximity(stops);
             if (stops.length === 0) {
                 container.innerHTML = `
@@ -4929,10 +5011,12 @@
                 .filter(entry => entry.coordinates);
 
             if (!coordinateStops.length) {
+                panel.className = 'rounded-lg border border-slate-200 bg-white p-3';
                 panel.innerHTML = '<p class="text-sm font-semibold text-slate-700">No GPS checkpoints yet</p><p class="text-xs text-slate-500 mt-1">Add a stop with coordinates or capture a verified scan location.</p>';
                 return;
             }
             if (!retraceCurrentPosition) {
+                panel.className = 'rounded-lg border border-slate-200 bg-white p-3';
                 panel.innerHTML = `<p class="text-sm font-semibold text-slate-700">${coordinateStops.length} GPS checkpoint${coordinateStops.length === 1 ? '' : 's'} ready</p><p class="text-xs text-slate-500 mt-1">Tap “Find me” to compare your location with the nearest checkpoint.</p>`;
                 return;
             }
@@ -4954,42 +5038,121 @@
             panel.innerHTML = `<p class="text-sm font-bold">${label} · ${formatDistance(nearest.distance)} from nearest stop</p><p class="text-xs mt-1">${escapeHtml(nearest.stop.location || nearest.stop.time || 'Saved checkpoint')}</p><p class="text-[10px] mt-1 opacity-80">Approximate GPS distance; accuracy varies by device and surroundings.</p>`;
         }
 
-        function renderRetraceHeatmap(stops) {
-            const heatmap = document.getElementById('retrace-heatmap');
-            const caption = document.getElementById('retrace-heatmap-caption');
-            if (!heatmap || !caption) return;
-            const points = stops.map((stop, index) => ({
-                stop,
-                index,
-                coordinates: parseRetraceCoordinates(stop)
-            })).filter(point => point.coordinates);
+        function ensureRetraceMap() {
+            const element = document.getElementById('retrace-map');
+            if (!element) return false;
+            if (typeof window.L !== 'object') {
+                element.innerHTML = '<p class="grid h-full place-items-center p-4 text-center text-xs text-slate-500">The interactive map could not load. Check your connection and reopen Retrace Path.</p>';
+                return false;
+            }
+            if (retraceMap) return true;
 
-            if (!points.length) {
-                heatmap.innerHTML = '<div class="grid place-items-center h-32 text-xs text-slate-400"><span><i class="fa-solid fa-map-location-dot mr-1"></i> Add GPS stops to build your heatmap</span></div>';
-                caption.textContent = 'Only coordinates saved to this item are included.';
-                return;
+            retraceMap = window.L.map(element, { scrollWheelZoom: false }).setView([0, 0], 2);
+            window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+            }).addTo(retraceMap);
+            retraceSavedMarkers = window.L.layerGroup().addTo(retraceMap);
+            retraceBreadcrumbLine = window.L.polyline([], { color: '#2563eb', weight: 5, opacity: 0.85 }).addTo(retraceMap);
+            return true;
+        }
+
+        function renderRetraceMap(stops) {
+            const caption = document.getElementById('retrace-map-caption');
+            if (!caption || !ensureRetraceMap()) return;
+
+            retraceSavedMarkers.clearLayers();
+            const coordinateStops = stops
+                .map((stop, index) => ({ stop, index, coordinates: parseRetraceCoordinates(stop) }))
+                .filter(entry => entry.coordinates);
+            coordinateStops.forEach(({ stop, index, coordinates }) => {
+                const marker = window.L.circleMarker([coordinates.latitude, coordinates.longitude], {
+                    radius: 8,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: stop.verified ? '#059669' : '#f97316',
+                    fillOpacity: 0.95
+                });
+                marker.bindPopup(`<strong>Stop ${index + 1}</strong><br>${escapeHtml(stop.location || stop.time || 'Saved checkpoint')}`);
+                marker.addTo(retraceSavedMarkers);
+            });
+
+            retraceBreadcrumbLine.setLatLngs(retraceBreadcrumb.map(point => [point.latitude, point.longitude]));
+            if (retraceCurrentPosition) {
+                const location = [retraceCurrentPosition.latitude, retraceCurrentPosition.longitude];
+                if (!retraceCurrentMarker) {
+                    retraceCurrentMarker = window.L.circleMarker(location, {
+                        radius: 9,
+                        color: '#ffffff',
+                        weight: 3,
+                        fillColor: '#2563eb',
+                        fillOpacity: 1
+                    }).addTo(retraceMap).bindPopup('Your current location');
+                } else {
+                    retraceCurrentMarker.setLatLng(location);
+                }
+            } else if (retraceCurrentMarker) {
+                retraceMap.removeLayer(retraceCurrentMarker);
+                retraceCurrentMarker = null;
             }
 
-            const latitudes = points.map(point => point.coordinates.latitude);
-            const longitudes = points.map(point => point.coordinates.longitude);
-            const minLat = Math.min(...latitudes);
-            const maxLat = Math.max(...latitudes);
-            const minLon = Math.min(...longitudes);
-            const maxLon = Math.max(...longitudes);
-            const latSpan = maxLat - minLat || 0.0001;
-            const lonSpan = maxLon - minLon || 0.0001;
-            const plotted = points.map(point => ({
-                ...point,
-                x: 24 + ((point.coordinates.longitude - minLon) / lonSpan) * 272,
-                y: 18 + ((maxLat - point.coordinates.latitude) / latSpan) * 104
-            }));
-            const blobs = plotted.map(point => `
-                <circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="24" fill="url(#retrace-heat)"></circle>
-                <circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="10" fill="${point.stop.verified ? '#059669' : '#f97316'}" fill-opacity="0.75" stroke="white" stroke-width="2"></circle>
-                <text x="${point.x.toFixed(1)}" y="${(point.y + 3).toFixed(1)}" text-anchor="middle" fill="white" font-size="8" font-weight="700">${point.index + 1}</text>
-            `).join('');
-            heatmap.innerHTML = `<svg viewBox="0 0 320 140" role="img" aria-label="Local heatmap of ${points.length} GPS checkpoints" class="block w-full h-36"><defs><pattern id="retrace-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" stroke-width="0.7"/></pattern><radialGradient id="retrace-heat"><stop offset="0" stop-color="#f97316" stop-opacity="0.5"/><stop offset="1" stop-color="#f97316" stop-opacity="0"/></radialGradient></defs><rect width="320" height="140" fill="url(#retrace-grid)"></rect>${blobs}</svg>`;
-            caption.textContent = `${points.length} GPS checkpoint${points.length === 1 ? '' : 's'} · Green markers are verified scans. This heatmap is stored locally and is not shared with other users.`;
+            const live = retraceMapWatchId !== null;
+            caption.textContent = `${coordinateStops.length} saved GPS stop${coordinateStops.length === 1 ? '' : 's'} · ${retraceBreadcrumb.length} live path point${retraceBreadcrumb.length === 1 ? '' : 's'}${live ? ' · GPS tracking on' : ''}.`;
+        }
+
+        function updateRetraceMapPosition(centerMap) {
+            if (!retraceMap || !retraceCurrentPosition) return;
+            const location = [retraceCurrentPosition.latitude, retraceCurrentPosition.longitude];
+            if (!retraceCurrentMarker) {
+                retraceCurrentMarker = window.L.circleMarker(location, {
+                    radius: 9,
+                    color: '#ffffff',
+                    weight: 3,
+                    fillColor: '#2563eb',
+                    fillOpacity: 1
+                }).addTo(retraceMap).bindPopup('Your current location');
+            } else {
+                retraceCurrentMarker.setLatLng(location);
+            }
+            retraceBreadcrumbLine.setLatLngs(retraceBreadcrumb.map(point => [point.latitude, point.longitude]));
+            if (centerMap) retraceMap.setView(location, Math.max(retraceMap.getZoom(), 15), { animate: true });
+        }
+
+        function stopRetraceLocationWatch() {
+            if (retraceMapWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(retraceMapWatchId);
+                retraceMapWatchId = null;
+            }
+        }
+
+        function startRetraceLocationWatch() {
+            if (!navigator.geolocation || retraceMapWatchId !== null) return;
+            retraceMapWatchId = navigator.geolocation.watchPosition(
+                position => {
+                    const next = {
+                        latitude: position.coords.latitude,
+                        longitude: position.coords.longitude,
+                        accuracy: position.coords.accuracy
+                    };
+                    const previous = retraceBreadcrumb[retraceBreadcrumb.length - 1];
+                    if (!previous || getDistanceMeters(previous.latitude, previous.longitude, next.latitude, next.longitude) >= 2) {
+                        retraceBreadcrumb.push(next);
+                    }
+                    retraceCurrentPosition = next;
+                    const item = items.find(existing => existing.id === activeRetraceItemId);
+                    renderRetraceProximity(item?.retraceStops || []);
+                    renderRetraceMap(item?.retraceStops || []);
+                    updateRetraceMapPosition(true);
+                    drawRetraceArOverlay();
+                },
+                error => {
+                    stopRetraceLocationWatch();
+                    const caption = document.getElementById('retrace-map-caption');
+                    if (caption) caption.textContent = `Live GPS tracking stopped: ${error.message}`;
+                    showToast(`Live GPS tracking stopped: ${error.message}`, 'warning');
+                },
+                { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+            );
         }
 
         function refreshRetracePosition() {
@@ -5009,6 +5172,7 @@
                     const item = items.find(i => i.id === activeRetraceItemId);
                     renderRetraceProximity(item?.retraceStops || []);
                     renderRetraceStops();
+                    updateRetraceMapPosition(true);
                     drawRetraceArOverlay();
                 },
                 error => {
@@ -5261,22 +5425,43 @@
 
         function captureRetraceLocation() {
             const coordsInput = document.getElementById('retrace-coords');
+            const gpsButton = document.getElementById('retrace-use-gps');
             if (!navigator.geolocation) {
                 showToast('Geolocation is not supported by your browser.', 'error');
                 return;
             }
 
             coordsInput.placeholder = 'Fetching GPS coordinates...';
+            gpsButton.disabled = true;
+            gpsButton.textContent = 'Finding your location…';
             navigator.geolocation.getCurrentPosition(
                 position => {
                     const lat = position.coords.latitude.toFixed(5);
                     const lng = position.coords.longitude.toFixed(5);
                     coordsInput.value = `${lat}, ${lng}`;
                     coordsInput.placeholder = 'GPS coordinates (optional)';
+                    gpsButton.disabled = false;
+                    gpsButton.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Use My GPS';
+                    retraceCurrentPosition = {
+                        latitude: position.coords.latitude,
+                        longitude: position.coords.longitude,
+                        accuracy: position.coords.accuracy
+                    };
+                    if (!retraceBreadcrumb.length) retraceBreadcrumb.push(retraceCurrentPosition);
+                    const item = items.find(existing => existing.id === activeRetraceItemId);
+                    renderRetraceProximity(item?.retraceStops || []);
+                    renderRetraceStops();
+                    updateRetraceMapPosition(true);
+                    startRetraceLocationWatch();
+                    renderRetraceMap(item?.retraceStops || []);
                     showToast('Current GPS location added to this stop.', 'success');
                 },
                 error => {
                     coordsInput.placeholder = 'GPS coordinates (optional)';
+                    gpsButton.disabled = false;
+                    gpsButton.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Use My GPS';
+                    const caption = document.getElementById('retrace-map-caption');
+                    if (caption) caption.textContent = `Location unavailable: ${error.message}`;
                     showToast(`Could not retrieve GPS location: ${error.message}`, 'warning');
                 },
                 { enableHighAccuracy: true, timeout: 10000 }
@@ -6131,7 +6316,19 @@
             }
             const handoffSection = document.getElementById('handoff-confirmation');
             handoffSection.classList.toggle('hidden', !(remoteFinderItem && !remoteFinderItem.fallbackOnly && remoteFinderItem.id === item.id && item.isLost));
+            document.getElementById('finder-ping-owner-button').classList.toggle(
+                'hidden',
+                !!(remoteFinderItem && remoteFinderItem.id === item.id && remoteFinderItem.fallbackOnly)
+            );
             applyFinderLanguage();
+        }
+
+        function renderFinderMapPreview(coords) {
+            const preview = document.getElementById('finder-map-preview');
+            const frame = document.getElementById('finder-map-frame');
+            if (!preview || !frame || !coords) return;
+            frame.src = `https://maps.google.com/maps?q=${encodeURIComponent(coords)}&z=16&output=embed`;
+            preview.classList.remove('hidden');
         }
 
         function attachGPSLocation() {
@@ -6146,17 +6343,32 @@
             btnText.textContent = "Fetching coordinates...";
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                    const lat = pos.coords.latitude.toFixed(4);
-                    const lng = pos.coords.longitude.toFixed(4);
-                    coordsInput.value = `${lat}, ${lng}`;
+                    const lat = pos.coords.latitude.toFixed(5);
+                    const lng = pos.coords.longitude.toFixed(5);
+                    const coords = `${lat}, ${lng}`;
+                    coordsInput.value = coords;
                     btnText.textContent = `Location Attached (${lat}, ${lng})`;
+                    renderFinderMapPreview(coords);
                     showToast("GPS coordinates attached!", "success");
                 },
                 (err) => {
                     btnText.textContent = "GPS Access Denied / Unavailable";
-                    showToast("Could not retrieve GPS location.", "warning");
-                }
+                    showToast(`Could not retrieve GPS location: ${err.message}`, "warning");
+                },
+                { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
             );
+        }
+
+        function pingOwnerNow() {
+            if (remoteFinderItem?.fallbackOnly) {
+                showToast('This offline QR page cannot send cloud reports. Use the printed contact details to reach the owner.', 'info');
+                return;
+            }
+            const form = document.getElementById('finder-form');
+            const notes = document.getElementById('finder-notes');
+            if (!form || !notes) return;
+            notes.value = 'Quick ping: I scanned your Locatelly tag and would like to coordinate with you.';
+            form.requestSubmit();
         }
 
         async function handleFinderNotifySubmit(e) {
@@ -6189,7 +6401,7 @@
                     const result = await response.json().catch(() => ({}));
                     if (!response.ok) throw new Error(result.error || 'Could not send this finder report.');
                     e.currentTarget.reset();
-                    document.getElementById('gps-status-text').textContent = 'Attach My Current GPS Location';
+                    document.getElementById('gps-status-text').textContent = 'Use My GPS';
                     if (result.report?.claim_session_id) {
                         const claimAlert = {
                             id: result.report.id,
@@ -6276,7 +6488,7 @@
             playAlertSound();
             showToast(`ALERT SENT! Owner ${item.owner} has been notified.`, 'success');
             e.target.reset();
-            document.getElementById('gps-status-text').textContent = "Attach My Current GPS Location";
+            document.getElementById('gps-status-text').textContent = "Use My GPS";
             openChatModal(newAlert.id, 'finder');
         }
 
@@ -6729,7 +6941,10 @@
         }
 
         function closeModal(id) {
-            if (id === 'modal-retrace') stopRetraceAR();
+            if (id === 'modal-retrace') {
+                stopRetraceAR();
+                stopRetraceLocationWatch();
+            }
             const modal = document.getElementById(id);
             modal.classList.remove('is-open');
             if (modal._closeTimer) clearTimeout(modal._closeTimer);
