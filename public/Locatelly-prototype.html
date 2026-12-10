@@ -57,7 +57,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <!-- QRCode.js Library -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <script src="/vendor/jsqr.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
         html { scroll-behavior: smooth; }
@@ -4601,59 +4601,106 @@
         }
 
         async function decodeQrFromSource(source, width, height, maxDimension) {
-            if (typeof window.BarcodeDetector === 'function') {
-                try {
-                    if (!qrBarcodeDetector) qrBarcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
-                    const detected = await qrBarcodeDetector.detect(source);
-                    if (detected.length) return detected[0].rawValue;
-                } catch (error) {
-                    qrBarcodeDetector = null;
-                    if (typeof window.jsQR !== 'function') throw error;
-                }
+            if (typeof window.jsQR !== 'function' && typeof window.BarcodeDetector !== 'function') {
+                throw new Error('No QR decoder is available. Reload the page to load the local decoder.');
             }
-            if (typeof window.jsQR !== 'function') {
-                throw new Error('No QR decoder is available. Check your internet connection and try again.');
+            if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
+                throw new Error('The image has invalid dimensions and cannot be scanned.');
             }
 
-            const scale = Math.min(1, maxDimension / Math.max(width, height));
             const canvas = qrScannerCanvas || (qrScannerCanvas = document.createElement('canvas'));
-            canvas.width = Math.max(1, Math.round(width * scale));
-            canvas.height = Math.max(1, Math.round(height * scale));
             const context = canvas.getContext('2d', { willReadFrequently: true });
             if (!context) throw new Error('Image decoding is unavailable in this browser.');
 
-            const decodeCanvas = () => {
+            const decodePixels = () => {
+                if (typeof window.jsQR !== 'function') return '';
                 const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
                 return window.jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' })?.data || '';
             };
-            context.drawImage(source, 0, 0, width, height, 0, 0, canvas.width, canvas.height);
-            let decoded = decodeCanvas();
+
+            const contrastPass = () => {
+                if (typeof window.jsQR !== 'function') return '';
+                const image = context.getImageData(0, 0, canvas.width, canvas.height);
+                const histogram = new Uint32Array(256);
+                const grayscale = new Uint8Array(image.width * image.height);
+                for (let pixel = 0, offset = 0; offset < image.data.length; pixel += 1, offset += 4) {
+                    const gray = Math.round(
+                        0.299 * image.data[offset]
+                        + 0.587 * image.data[offset + 1]
+                        + 0.114 * image.data[offset + 2]
+                    );
+                    grayscale[pixel] = gray;
+                    histogram[gray] += 1;
+                }
+
+                const total = grayscale.length;
+                let weightedTotal = 0;
+                for (let value = 0; value < histogram.length; value += 1) weightedTotal += value * histogram[value];
+                let backgroundWeight = 0;
+                let backgroundSum = 0;
+                let bestVariance = -1;
+                let threshold = 127;
+                for (let value = 0; value < histogram.length; value += 1) {
+                    backgroundWeight += histogram[value];
+                    if (!backgroundWeight) continue;
+                    const foregroundWeight = total - backgroundWeight;
+                    if (!foregroundWeight) break;
+                    backgroundSum += value * histogram[value];
+                    const backgroundMean = backgroundSum / backgroundWeight;
+                    const foregroundMean = (weightedTotal - backgroundSum) / foregroundWeight;
+                    const variance = backgroundWeight * foregroundWeight * (backgroundMean - foregroundMean) ** 2;
+                    if (variance > bestVariance) {
+                        bestVariance = variance;
+                        threshold = value;
+                    }
+                }
+
+                for (let pixel = 0, offset = 0; pixel < grayscale.length; pixel += 1, offset += 4) {
+                    const value = grayscale[pixel] > threshold ? 255 : 0;
+                    image.data[offset] = value;
+                    image.data[offset + 1] = value;
+                    image.data[offset + 2] = value;
+                    image.data[offset + 3] = 255;
+                }
+                return window.jsQR(image.data, image.width, image.height, { inversionAttempts: 'attemptBoth' })?.data || '';
+            };
+
+            const runPass = async (left, top, regionWidth, regionHeight, contrast) => {
+                const scale = 1000 / Math.max(regionWidth, regionHeight);
+                canvas.width = Math.max(1, Math.round(regionWidth * scale));
+                canvas.height = Math.max(1, Math.round(regionHeight * scale));
+                context.imageSmoothingEnabled = false;
+                context.fillStyle = '#ffffff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.drawImage(source, left, top, regionWidth, regionHeight, 0, 0, canvas.width, canvas.height);
+
+                if (typeof window.BarcodeDetector === 'function') {
+                    try {
+                        if (!qrBarcodeDetector) qrBarcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                        const detected = await qrBarcodeDetector.detect(canvas);
+                        if (detected.length) return detected[0].rawValue;
+                    } catch {
+                        qrBarcodeDetector = null;
+                    }
+                }
+
+                return contrast ? contrastPass() : decodePixels();
+            };
+
+            let decoded = await runPass(0, 0, width, height, false);
+            if (decoded) return decoded;
+            decoded = await runPass(0, 0, width, height, true);
             if (decoded) return decoded;
 
-            const cropWidth = width * 0.72;
-            const cropHeight = height * 0.72;
+            const cropWidth = width * 0.65;
+            const cropHeight = height * 0.65;
             const cropX = (width - cropWidth) / 2;
             const cropY = (height - cropHeight) / 2;
-            const cropScale = Math.min(1.75, maxDimension / Math.max(cropWidth, cropHeight));
-            canvas.width = Math.max(1, Math.round(cropWidth * cropScale));
-            canvas.height = Math.max(1, Math.round(cropHeight * cropScale));
-            context.drawImage(source, cropX, cropY, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
-            decoded = decodeCanvas();
+            decoded = await runPass(cropX, cropY, cropWidth, cropHeight, false);
+            if (decoded) return decoded;
+            decoded = await runPass(cropX, cropY, cropWidth, cropHeight, true);
             if (decoded) return decoded;
 
-            const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-            for (const threshold of [128, 170, 205]) {
-                const contrasted = new Uint8ClampedArray(pixels.data);
-                for (let index = 0; index < contrasted.length; index += 4) {
-                    const gray = Math.round(0.299 * pixels.data[index] + 0.587 * pixels.data[index + 1] + 0.114 * pixels.data[index + 2]);
-                    const value = gray >= threshold ? 255 : 0;
-                    contrasted[index] = value;
-                    contrasted[index + 1] = value;
-                    contrasted[index + 2] = value;
-                }
-                decoded = window.jsQR(contrasted, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' })?.data || '';
-                if (decoded) return decoded;
-            }
             return '';
         }
 
@@ -4723,32 +4770,126 @@
             }
         }
 
-        function handleDecodedQr(value) {
+        function parseDecodedQr(value) {
+            const text = String(value || '').trim();
+            if (!text || text.length > 12000) return null;
+
+            let snapshot = null;
+            if (text.startsWith('{') || text.startsWith('[')) {
+                try {
+                    snapshot = JSON.parse(text);
+                } catch {
+                    return null;
+                }
+                if (Array.isArray(snapshot)) return null;
+                const nestedItem = snapshot.item && typeof snapshot.item === 'object' ? snapshot.item
+                    : snapshot.snapshot && typeof snapshot.snapshot === 'object' ? snapshot.snapshot
+                        : snapshot.payload?.item && typeof snapshot.payload.item === 'object' ? snapshot.payload.item
+                            : snapshot.payload && typeof snapshot.payload === 'object' ? snapshot.payload
+                                : snapshot.data && typeof snapshot.data === 'object' ? snapshot.data : snapshot;
+                const id = nestedItem.publicId || nestedItem.public_id || nestedItem.scan_id
+                    || nestedItem.itemId || nestedItem.item_id || nestedItem.tag || nestedItem.id;
+                if (typeof id === 'string' && id.length <= 120) {
+                    return { id, snapshot: nestedItem, scanData: '', language: '' };
+                }
+                const nestedUrl = snapshot.url || snapshot.href || snapshot.link;
+                if (typeof nestedUrl === 'string') return parseDecodedQr(nestedUrl);
+                return { id: '', snapshot: nestedItem, scanData: '', language: '' };
+            }
+
             let url;
             try {
-                url = new URL(String(value).trim(), window.location.href);
+                url = new URL(text, window.location.href);
             } catch {
-                showToast('This QR code does not contain a valid Locatelly link.', 'warning');
+                return null;
+            }
+            let pathTagId = url.pathname.match(/(?:^|\/)tag\/([^/]+)\/?$/i)?.[1] || '';
+            try {
+                pathTagId = decodeURIComponent(pathTagId);
+            } catch {
+                return null;
+            }
+            const id = url.searchParams.get('scan_id')
+                || url.searchParams.get('item')
+                || url.searchParams.get('item_id')
+                || url.searchParams.get('tag')
+                || pathTagId
+                || '';
+            if (!id || id.length > 120 || !/^[A-Za-z0-9._-]+$/.test(id)) return null;
+            return {
+                id,
+                snapshot,
+                scanData: url.searchParams.get('scan_data') || '',
+                language: url.searchParams.get('lang') || ''
+            };
+        }
+
+        function createScannedSnapshotItem(snapshot, itemId) {
+            if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
+            const name = snapshot.name || snapshot.n || snapshot.itemName;
+            if (typeof name !== 'string' || !name.trim()) return null;
+            const owner = snapshot.owner || snapshot.o;
+            return {
+                id: itemId || String(snapshot.id || snapshot.itemId || `qr-offline-${Date.now()}`),
+                name: name.trim().slice(0, 120),
+                category: typeof snapshot.category === 'string' ? snapshot.category.slice(0, 80) : 'Item',
+                owner: typeof owner === 'string' && owner.trim() ? owner.trim().slice(0, 80) : 'Locatelly user',
+                contact: typeof snapshot.contact === 'string' ? snapshot.contact.slice(0, 160) : '',
+                reward: typeof snapshot.reward === 'string' ? snapshot.reward.slice(0, 120) : '',
+                message: typeof snapshot.message === 'string' ? snapshot.message.slice(0, 500) : '',
+                offlineInstructions: 'Use the contact details printed on the tag to reach the owner.',
+                isLost: snapshot.isLost === true || snapshot.l === 1,
+                fallbackOnly: true
+            };
+        }
+
+        async function handleDecodedQr(value) {
+            const decoded = parseDecodedQr(value);
+            if (!decoded) {
+                showToast('This QR code is not a readable Locatelly item tag.', 'warning');
                 return;
             }
-            if (url.pathname === '/' && window.location.pathname !== '/') url.pathname = window.location.pathname;
-            const allowedPaths = new Set([window.location.pathname, '/Locatelly-prototype.html']);
-            if (url.origin !== window.location.origin || !allowedPaths.has(url.pathname) || !url.searchParams.get('scan_id')) {
-                showToast('This QR code is not a Locatelly item tag for this site.', 'info');
-                return;
-            }
+
             stopCameraStream();
-            const scanId = url.searchParams.get('scan_id');
-            if (window.parent !== window) {
-                window.parent.postMessage({
-                    type: 'locatelly-qr-scan',
-                    scanId,
-                    scanData: url.searchParams.get('scan_data') || undefined,
-                    language: url.searchParams.get('lang') || undefined,
-                }, window.location.origin);
-                return;
+            activatePrototypeApp();
+            if (decoded.language && /^(en|es|zh|ja|ko)$/.test(decoded.language)) {
+                setFinderLanguage(decoded.language);
             }
-            window.location.assign(url.toString());
+
+            let item = items.find(existing => existing.id === decoded.id || existing.publicId === decoded.id);
+            if (item) {
+                remoteFinderItem = null;
+            } else {
+                const fallbackItem = decodeQrFallback(decoded.scanData, decoded.id);
+                const snapshotItem = createScannedSnapshotItem(decoded.snapshot, decoded.id);
+                const isCloudItemId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(decoded.id);
+                if (fallbackItem || (snapshotItem && !isCloudItemId)) {
+                    item = fallbackItem || snapshotItem;
+                    remoteFinderItem = item;
+                } else {
+                    try {
+                        const response = await fetch(`/api/public/items/${encodeURIComponent(decoded.id)}`, { cache: 'no-store' });
+                        const result = await response.json().catch(() => ({}));
+                        if (!response.ok) throw new Error(result.error || 'This Locatelly item is unavailable.');
+                        item = result;
+                        remoteFinderItem = result;
+                    } catch (error) {
+                        if (!snapshotItem) {
+                            showToast(error.message || 'Could not load the scanned item. Check your connection and try again.', 'error');
+                            return;
+                        }
+                        item = snapshotItem;
+                        remoteFinderItem = snapshotItem;
+                    }
+                }
+            }
+
+            switchView('finder');
+            populateFinderSelect();
+            document.getElementById('finder-item-select').value = item.id;
+            loadFinderViewForItem(item.id);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Opened ${item.name} in Finder.`, 'success');
         }
 
         async function updateEntryPermissionStatus() {
@@ -5690,43 +5831,18 @@
         }
 
         function getQrPalette() {
-            return accountProfile?.customizations?.qr_palette === 'mint'
-                ? { dark: '#064e3b', light: '#ecfdf5' }
-                : { dark: '#0f172a', light: '#ffffff' };
+            return { dark: '#000000', light: '#ffffff' };
         }
 
         function styleQrContainer(container) {
             const customizations = accountProfile?.customizations || {};
-            const palette = getQrPalette();
             container.style.position = 'relative';
             container.style.display = 'inline-flex';
             container.style.alignItems = 'center';
             container.style.justifyContent = 'center';
-            container.style.padding = '8px';
+            container.style.padding = '16px';
             container.style.border = `5px ${customizations.qr_corner === 'soft' ? 'double' : 'solid'} ${customizations.qr_frame === 'blue' ? '#2563eb' : '#1e293b'}`;
-            container.style.backgroundColor = palette.light;
-        }
-
-        function addQrCenterBadge(container) {
-            if (accountProfile?.customizations?.qr_badge !== 'star') return;
-            const badge = document.createElement('span');
-            badge.textContent = '★';
-            badge.setAttribute('aria-label', 'Star pixel badge');
-            Object.assign(badge.style, {
-                position: 'absolute',
-                inset: '50% auto auto 50%',
-                transform: 'translate(-50%, -50%)',
-                display: 'grid',
-                width: '22px',
-                height: '22px',
-                placeItems: 'center',
-                border: '2px solid #1e293b',
-                background: '#fde047',
-                color: '#1e293b',
-                fontSize: '14px',
-                lineHeight: '1'
-            });
-            container.appendChild(badge);
+            container.style.setProperty('background-color', '#ffffff', 'important');
         }
 
         // Open QR Modal
@@ -5757,18 +5873,16 @@
             const container = document.getElementById('modal-qr-container');
             container.innerHTML = '';
             styleQrContainer(container);
-            const palette = getQrPalette();
 
             const payload = getItemQrPayload(item);
             new QRCode(container, {
                 text: payload,
                 width: 150,
                 height: 150,
-                colorDark : palette.dark,
-                colorLight : palette.light,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
                 correctLevel : getQrCorrectionLevel(payload)
             });
-            addQrCenterBadge(container);
 
             openModal('modal-qr-preview');
         }
@@ -5830,16 +5944,14 @@
             document.body.classList.add('print-mode');
             const qr = document.getElementById('print-qr');
             styleQrContainer(qr);
-            const palette = getQrPalette();
             new QRCode(qr, {
                 text: payload,
                 width: size,
                 height: size,
-                colorDark: palette.dark,
-                colorLight: palette.light,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
                 correctLevel: getQrCorrectionLevel(payload)
             });
-            addQrCenterBadge(qr);
             window.addEventListener('afterprint', () => {
                 document.body.classList.remove('print-mode');
                 printArea.classList.add('hidden');
@@ -5887,8 +5999,23 @@
                 }
 
                 const canvas = container.querySelector('canvas');
+                const padQuietZone = matrix => {
+                    const output = document.createElement('canvas');
+                    output.width = size + 32;
+                    output.height = size + 32;
+                    const context = output.getContext('2d');
+                    if (!context) {
+                        reject(new Error('Canvas rendering is unavailable in this browser.'));
+                        return;
+                    }
+                    context.fillStyle = '#ffffff';
+                    context.fillRect(0, 0, output.width, output.height);
+                    context.imageSmoothingEnabled = false;
+                    context.drawImage(matrix, 16, 16, size, size);
+                    resolve(output);
+                };
                 if (canvas) {
-                    resolve(canvas);
+                    padQuietZone(canvas);
                     return;
                 }
                 const image = container.querySelector('img');
@@ -5896,18 +6023,7 @@
                     reject(new Error('The QR code could not be rendered.'));
                     return;
                 }
-                const copyImageToCanvas = () => {
-                    const output = document.createElement('canvas');
-                    output.width = size;
-                    output.height = size;
-                    const context = output.getContext('2d');
-                    if (!context) {
-                        reject(new Error('Canvas rendering is unavailable in this browser.'));
-                        return;
-                    }
-                    context.drawImage(image, 0, 0, size, size);
-                    resolve(output);
-                };
+                const copyImageToCanvas = () => padQuietZone(image);
                 if (image.complete && image.naturalWidth > 0) {
                     copyImageToCanvas();
                 } else {
@@ -5951,23 +6067,12 @@
 
         async function drawPrintableQr(context, item, x, y, size) {
             const source = await createQrCanvas(getItemQrPayload(item), size);
-            const palette = getQrPalette();
-            context.fillStyle = palette.light;
-            context.fillRect(x - 20, y - 20, size + 40, size + 40);
-            context.drawImage(source, x, y, size, size);
+            context.fillStyle = '#ffffff';
+            context.fillRect(x - 20, y - 20, source.width + 40, source.height + 40);
+            context.drawImage(source, x, y);
             context.strokeStyle = accountProfile?.customizations?.qr_frame === 'blue' ? '#2563eb' : '#1e293b';
             context.lineWidth = accountProfile?.customizations?.qr_corner === 'soft' ? 8 : 5;
-            context.strokeRect(x - 20, y - 20, size + 40, size + 40);
-            if (accountProfile?.customizations?.qr_badge === 'star') {
-                const badgeSize = Math.round(size * 0.13);
-                context.fillStyle = palette.light;
-                context.fillRect(x + size / 2 - badgeSize / 2, y + size / 2 - badgeSize / 2, badgeSize, badgeSize);
-                context.fillStyle = palette.dark;
-                context.font = `bold ${Math.round(badgeSize * 0.85)}px Arial, sans-serif`;
-                context.textAlign = 'center';
-                context.textBaseline = 'middle';
-                context.fillText('★', x + size / 2, y + size / 2);
-            }
+            context.strokeRect(x - 20, y - 20, source.width + 40, source.height + 40);
         }
 
         async function renderBadgeCanvas(item) {
@@ -6244,16 +6349,14 @@
                     if (el && el.childElementCount === 0) {
                         const payload = getItemQrPayload(item);
                         styleQrContainer(el);
-                        const palette = getQrPalette();
                         new QRCode(el, {
                             text: payload,
                             width: 80,
                             height: 80,
-                            colorDark : palette.dark,
-                            colorLight : palette.light,
+                            colorDark: '#000000',
+                            colorLight: '#ffffff',
                             correctLevel : getQrCorrectionLevel(payload)
                         });
-                        addQrCenterBadge(el);
                     }
                 });
             }, 50);
