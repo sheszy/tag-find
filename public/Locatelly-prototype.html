@@ -1150,6 +1150,7 @@
                     </div>
                     <h2 id="finder-item-name" class="text-2xl font-bold">Scanned item</h2>
                     <p id="finder-owner-name" class="text-xs opacity-90 mt-1">Item owner</p>
+                    <p id="finder-returned-status" class="hidden mt-2 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-800"><i class="fa-solid fa-circle-check"></i> Item Returned &amp; Verified</p>
                 </div>
 
                 <div class="p-6 space-y-6">
@@ -1158,7 +1159,10 @@
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
                         <div class="flex justify-between items-center">
                             <h4 class="text-xs font-bold uppercase text-slate-400">Message from Owner</h4>
-                            <span id="finder-reward-badge" class="hidden text-xs bg-amber-100 text-amber-800 font-bold px-2.5 py-0.5 rounded-full"><i class="fa-solid fa-gift mr-1"></i> Reward Offered!</span>
+                            <div class="flex flex-wrap justify-end gap-1">
+                                <span id="finder-reward-badge" class="hidden text-xs bg-amber-100 text-amber-800 font-bold px-2.5 py-0.5 rounded-full"><i class="fa-solid fa-gift mr-1"></i> Reward Offered!</span>
+                                <span id="finder-coin-bounty-badge" class="hidden text-xs bg-yellow-100 text-yellow-900 font-bold px-2.5 py-0.5 rounded-full"></span>
+                            </div>
                         </div>
                         <p id="finder-lost-message" class="text-sm font-medium text-slate-700 italic">"If found, please contact me immediately!"</p>
                     </div>
@@ -1222,13 +1226,13 @@
                     </form>
                     <section id="handoff-confirmation" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-3" aria-labelledby="handoff-heading">
                         <div>
-                            <h3 id="handoff-heading" class="text-sm font-bold text-emerald-950">Verify a secure handoff</h3>
-                            <p id="handoff-description" class="mt-1 text-xs text-emerald-800">Meet in a safe public place and ask the owner for the temporary 4-digit code. Sign in before verifying: successful verification marks the item returned and awards 100 coins to your account.</p>
+                            <h3 id="handoff-heading" class="text-sm font-bold text-emerald-950">Confirm Item Returned (Enter Owner’s 4-Digit PIN)</h3>
+                            <p id="handoff-description" class="mt-1 text-xs text-emerald-800">Meet in a safe public place and ask the owner for the temporary 4-digit code. An anonymous finder chat can verify the return; sign in to receive account coin rewards.</p>
                         </div>
-                        <button id="handoff-signin-button" type="button" onclick="switchView('settings')" class="hidden rounded-lg border border-emerald-700 bg-white px-3 py-2 text-xs font-bold text-emerald-900">Sign in to earn return coins</button>
-                        <form onsubmit="verifyHandoff(event)" class="flex gap-2">
+                        <button id="handoff-signin-button" type="button" onclick="switchView('settings')" class="hidden rounded-lg border border-emerald-700 bg-white px-3 py-2 text-xs font-bold text-emerald-900">Sign in to earn return coins (optional)</button>
+                        <form onsubmit="verifyHandoff(event, 'handoff-pin-input', 'handoff-verify-button')" class="flex gap-2">
                             <input id="handoff-pin-input" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" class="min-w-0 flex-1 rounded-lg border border-emerald-300 px-3 py-2 text-sm" placeholder="4-digit code">
-                            <button id="handoff-verify-button" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white" type="submit">Verify return</button>
+                            <button id="handoff-verify-button" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white" type="submit">Verify &amp; Mark Returned</button>
                         </form>
                     </section>
                 </div>
@@ -1774,6 +1778,22 @@
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Reward / Bounty (Optional)</label>
                     <input type="text" id="add-reward" placeholder="e.g. $50 Cash Reward or Free Coffee" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500 outline-none">
                 </div>
+                <div class="rounded-xl border border-yellow-200 bg-yellow-50 p-3 space-y-2">
+                    <label for="add-coin-bounty" class="block text-xs font-semibold text-yellow-950">Coin Reward (Optional)</label>
+                    <div class="flex gap-2">
+                        <input type="number" id="add-coin-bounty" min="0" step="1" value="0" inputmode="numeric" class="min-w-0 flex-1 text-sm border border-yellow-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-yellow-500 outline-none">
+                        <span class="self-center text-xs font-bold text-yellow-900">Coins</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="setCoinBounty(0)" class="rounded-full border border-yellow-300 bg-white px-2.5 py-1 text-[10px] font-bold text-yellow-900">0</button>
+                        <button type="button" onclick="setCoinBounty(10)" class="rounded-full border border-yellow-300 bg-white px-2.5 py-1 text-[10px] font-bold text-yellow-900">10</button>
+                        <button type="button" onclick="setCoinBounty(25)" class="rounded-full border border-yellow-300 bg-white px-2.5 py-1 text-[10px] font-bold text-yellow-900">25</button>
+                        <button type="button" onclick="setCoinBounty(50)" class="rounded-full border border-yellow-300 bg-white px-2.5 py-1 text-[10px] font-bold text-yellow-900">50</button>
+                        <button type="button" onclick="setCoinBounty(100)" class="rounded-full border border-yellow-300 bg-white px-2.5 py-1 text-[10px] font-bold text-yellow-900">100</button>
+                    </div>
+                    <p id="coin-bounty-balance" class="text-[11px] leading-relaxed text-yellow-900">Sign in to fund a coin reward.</p>
+                    <p class="text-[10px] text-yellow-800">Coins are reserved when this cloud tag is saved and awarded once after PIN verification.</p>
+                </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Custom Message for Finder</label>
                     <textarea id="add-message" rows="2" placeholder="e.g. Please call me if found! Reward offered." class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500 outline-none"></textarea>
@@ -1973,6 +1993,14 @@
                 <!-- Chat Bubbles -->
             </div>
 
+            <section id="chat-handoff-verification" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2" aria-label="Verify item return">
+                <p class="text-xs font-bold text-emerald-950">Confirm Item Returned (Enter Owner’s 4-Digit PIN)</p>
+                <form onsubmit="verifyHandoff(event, 'chat-handoff-pin-input', 'chat-handoff-verify-button')" class="flex gap-2">
+                    <input id="chat-handoff-pin-input" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" placeholder="4-digit PIN" class="min-w-0 flex-1 rounded-lg border border-emerald-300 px-3 py-2 text-sm">
+                    <button id="chat-handoff-verify-button" type="submit" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Verify &amp; Mark Item Returned</button>
+                </form>
+            </section>
+
             <!-- Chat Input Box -->
             <form onsubmit="handleSendChatMessage(event)" class="flex gap-2 pt-2 border-t">
                 <input type="text" id="chat-input" required placeholder="Type reply to finder..." class="flex-1 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500 outline-none">
@@ -2020,6 +2048,7 @@
         let remoteReportSyncTimer = null;
         let legacySyncWarningShown = false;
         let cameraStream = null;
+        const generatedHandoffPins = new Map();
         let cameraScanFrame = 0;
         let cameraScanLastAt = 0;
         let qrBarcodeDetector = null;
@@ -2803,6 +2832,14 @@
             document.getElementById('coin-balance').textContent = String(balance);
             document.getElementById('shop-coin-balance').textContent = String(balance);
             const signedIn = !!accountSession;
+            const coinBountyBalance = document.getElementById('coin-bounty-balance');
+            const coinBountyInput = document.getElementById('add-coin-bounty');
+            if (coinBountyBalance) {
+                coinBountyBalance.textContent = signedIn
+                    ? `${balance} coins available to fund this reward.`
+                    : 'Sign in to fund a coin reward.';
+            }
+            if (coinBountyInput) coinBountyInput.max = String(balance);
             const email = accountUser?.email || 'Loading account…';
             document.getElementById('account-signed-badge').classList.toggle('hidden', !signedIn);
             document.getElementById('account-settings-status-text').textContent = signedIn
@@ -2822,6 +2859,23 @@
             renderDailyCheckinWidget();
             renderInterfaceCustomizer();
             renderMembership();
+        }
+
+        function setCoinBounty(amount) {
+            const input = document.getElementById('add-coin-bounty');
+            const value = Number(amount);
+            if (!Number.isSafeInteger(value) || value < 0) return;
+            if (value > 0 && !accountSession) {
+                input.value = '0';
+                showToast('Sign in before offering a coin reward.', 'info');
+                switchView('settings');
+                return;
+            }
+            if (value > Number(accountProfile?.coins || 0)) {
+                showToast('Coin reward cannot exceed your available balance.', 'warning');
+                return;
+            }
+            input.value = String(value);
         }
 
         async function fetchWithTimeout(url, options, timeoutMessage) {
@@ -3846,7 +3900,8 @@
                 v: 1,
                 n: String(item.name || 'Locatelly item').slice(0, 80),
                 o: String(item.owner || 'Locatelly user').slice(0, 60),
-                l: item.isLost === true ? 1 : 0
+                l: item.isLost === true ? 1 : 0,
+                b: Math.max(0, Math.floor(Number(item.coinBounty) || 0))
             };
             const encode = () => {
                 const bytes = new TextEncoder().encode(JSON.stringify(fallback));
@@ -3881,6 +3936,7 @@
                     owner: text(data.o, 60) || 'Locatelly user',
                     contact: '',
                     reward: '',
+                    coinBounty: Number.isSafeInteger(data.b) && data.b > 0 ? Math.min(data.b, 1000000) : 0,
                     message: '',
                     offlineInstructions: 'Use the contact details printed on the tag to reach the owner.',
                     isLost: data.l === 1,
@@ -3926,9 +3982,13 @@
             let legacySyncError = '';
             for (const item of legacyItems) {
                 try {
+                    const accessToken = accountSession ? await getAccountAccessToken() : null;
                     const response = await fetch('/api/public/items/legacy', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+                        },
                         body: JSON.stringify({
                             legacyId: item.id,
                             ownerToken: item.ownerAccessToken,
@@ -3939,6 +3999,7 @@
                             reward: item.reward || '',
                             message: item.message || '',
                             offlineInstructions: item.offlineInstructions || '',
+                            ...(Number.isSafeInteger(item.coinBounty) ? { coinBounty: item.coinBounty } : {}),
                             isLost: !!item.isLost
                         })
                     });
@@ -3948,6 +4009,14 @@
                         throw new Error(`The cloud service did not return a valid ID for "${item.name}".`);
                     }
                     item.publicId = result.publicId;
+                    item.coinBountyPending = false;
+                    if (Number(item.coinBounty) > 0 && accountSession) {
+                        try {
+                            await loadAccountProfile();
+                        } catch (error) {
+                            console.warn('Cloud tag synced, but the latest coin balance could not be refreshed:', error);
+                        }
+                    }
                     hasNewReports = true;
                 } catch (error) {
                     legacySyncError = error.message || `Could not sync "${item.name}".`;
@@ -3969,11 +4038,17 @@
                 const tagResponse = await fetch(`/api/public/items/${encodeURIComponent(item.publicId)}`, { cache: 'no-store' });
                 if (tagResponse.ok) {
                     const tag = await tagResponse.json();
-                    if (item.isLost !== tag.isLost) {
+                    if (item.isLost !== tag.isLost
+                        || item.returnVerifiedAt !== tag.returnVerifiedAt
+                        || Number(item.coinBounty || 0) !== Number(tag.coinBounty || 0)) {
+                        const wasLost = item.isLost;
                         item.isLost = tag.isLost;
-                        if (!tag.isLost) {
+                        item.coinBounty = Number(tag.coinBounty || 0);
+                        item.coinBountyPending = false;
+                        item.returnVerifiedAt = tag.returnVerifiedAt || null;
+                        if (!tag.isLost && tag.returnVerifiedAt) {
                             item.progressStatus = 'returned';
-                            wipeLocalChatForItem(item.id);
+                            if (wasLost) wipeLocalChatForItem(item.id);
                         }
                         hasNewReports = true;
                     }
@@ -4051,59 +4126,123 @@
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || 'Could not create a handoff code.');
+                generatedHandoffPins.set(item.id, { pin: result.pin, expiresAt: result.expiresAt });
                 const output = document.getElementById(`handoff-pin-${item.id}`);
                 output.textContent = `Share code ${result.pin} with the finder. Expires ${new Date(result.expiresAt).toLocaleTimeString()}.`;
+                document.getElementById(`handoff-send-pin-${item.id}`)?.classList.remove('hidden');
                 showToast('One-time handoff code created. Share it directly with the finder.', 'success');
             } catch (error) {
                 showToast(error.message || 'Could not create a handoff code.', 'error');
             }
         }
 
-        async function verifyHandoff(event) {
+        async function sendHandoffPinInChat(itemId) {
+            const item = items.find(existing => existing.id === itemId);
+            const generatedPin = generatedHandoffPins.get(itemId);
+            if (!item || !generatedPin) {
+                showToast('Generate a return PIN before sending it in chat.', 'warning');
+                return;
+            }
+            const alert = alerts.find(entry =>
+                (entry.itemId === item.id || entry.publicItemId === item.publicId)
+                && entry.claimSessionId
+                && !entry.chatClosed
+            );
+            if (!alert) {
+                showToast('Ask the finder to send a notice first so an anonymous chat is available.', 'info');
+                return;
+            }
+            try {
+                openChatModal(alert.id, 'owner');
+                await sendRemoteChatMessage(alert, `The owner’s one-time return PIN is ${generatedPin.pin}. It expires at ${new Date(generatedPin.expiresAt).toLocaleTimeString()}. Please enter it in the return verification card after we meet safely.`);
+                showToast('Return PIN sent in the anonymous finder chat.', 'success');
+            } catch (error) {
+                showToast(error.message || 'Could not send the return PIN in chat.', 'error');
+            }
+        }
+
+        async function verifyHandoff(event, inputId = 'handoff-pin-input', buttonId = 'handoff-verify-button') {
             event.preventDefault();
-            if (!remoteFinderItem?.id || remoteFinderItem.fallbackOnly) {
+            const selectedId = document.getElementById('finder-item-select').value;
+            const finderItem = remoteFinderItem
+                && (remoteFinderItem.id === selectedId || remoteFinderItem.publicId === selectedId)
+                ? remoteFinderItem
+                : items.find(item => item.id === selectedId || item.publicId === selectedId);
+            const publicItemId = finderItem?.publicId || finderItem?.id;
+            if (!finderItem || finderItem.fallbackOnly
+                || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(publicItemId || '')) {
                 showToast('Secure handoff verification is available on cloud-backed QR tags.', 'warning');
                 return;
             }
-            let accessToken;
+            const activeAlert = alerts.find(alert =>
+                alert.id === activeChatAlertId
+                && (alert.itemId === finderItem.id || alert.publicItemId === publicItemId)
+                && alert.claimSessionId
+            ) || alerts.find(alert =>
+                (alert.itemId === finderItem.id || alert.publicItemId === publicItemId)
+                && alert.claimSessionId
+            );
+            let accessToken = activeAlert?.finderAccessToken || null;
             try {
-                accessToken = await getAccountAccessToken();
-                if (accessToken && !accountProfile) await loadAccountProfile();
+                if (accountSession) {
+                    accessToken = await getAccountAccessToken() || accessToken;
+                }
+                if (accountSession && !accountProfile) await loadAccountProfile();
             } catch (error) {
                 showToast(error.message || 'Sign in again before verifying this return.', 'warning');
-                switchView('settings');
                 return;
             }
             if (!accessToken) {
-                showToast('Sign in from Settings to verify this return. After sign-in, Locatelly will bring you back to this scanned item.', 'info');
-                switchView('settings');
+                showToast('Send a finder notice to open an anonymous chat, or sign in to verify this return.', 'info');
                 return;
             }
-            const input = document.getElementById('handoff-pin-input');
-            const button = document.getElementById('handoff-verify-button');
+            const input = document.getElementById(inputId);
+            const button = document.getElementById(buttonId);
             button.disabled = true;
             try {
-                const response = await fetch(`/api/public/items/${encodeURIComponent(remoteFinderItem.id)}/handoff`, {
+                const response = await fetch(`/api/public/items/${encodeURIComponent(publicItemId)}/handoff`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-                    body: JSON.stringify({ action: 'verify', pin: input.value })
+                    body: JSON.stringify({
+                        action: 'verify',
+                        pin: input.value,
+                        ...(activeAlert?.claimSessionId ? {
+                            claimSessionId: activeAlert.claimSessionId,
+                            ...(activeAlert.finderAccessToken ? { claimToken: activeAlert.finderAccessToken } : {})
+                        } : {})
+                    })
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || 'The handoff could not be verified.');
-                remoteFinderItem.isLost = false;
-                remoteFinderItem.contact = '';
+                finderItem.isLost = false;
+                finderItem.contact = '';
+                finderItem.returnVerifiedAt = result.returnVerifiedAt || new Date().toISOString();
+                if (remoteFinderItem && (remoteFinderItem.id === publicItemId || remoteFinderItem.publicId === publicItemId)) {
+                    remoteFinderItem.isLost = false;
+                    remoteFinderItem.contact = '';
+                    remoteFinderItem.returnVerifiedAt = finderItem.returnVerifiedAt;
+                }
+                finderItem.progressStatus = 'returned';
+                finderItem.returnVerifiedAt = result.returnVerifiedAt || new Date().toISOString();
                 if (accountProfile && Number.isFinite(result.coinsBalance)) {
                     accountProfile = { ...accountProfile, coins: result.coinsBalance };
                     updateAccountUI();
                     renderShop();
-                } else {
+                } else if (accountSession) {
                     await loadAccountProfile();
                 }
-                wipeLocalChatForItem(remoteFinderItem.id);
+                wipeLocalChatForItem(publicItemId);
                 input.value = '';
-                loadFinderViewForItem(remoteFinderItem.id);
+                loadFinderViewForItem(finderItem.id);
+                renderDashboard();
                 document.getElementById('handoff-confirmation').classList.add('hidden');
-                showToast(`Return verified. +${result.coinsAwarded || 100} coins earned; chat messages were wiped.`, 'success');
+                const bountyAward = Number(result.coinBountyAwarded || 0);
+                const coinText = Number(result.coinsAwarded || 0) > 0
+                    ? ` +${result.coinsAwarded} coins awarded${bountyAward ? ` (including ${bountyAward} bounty coins)` : ''}.`
+                    : Number(finderItem.coinBounty || 0) > 0
+                        ? ' The bounty was not awarded because this finder has no linked account.'
+                        : '';
+                showToast(`Item Returned & Verified.${coinText} Chat messages were cleared.`, 'success');
             } catch (error) {
                 showToast(error.message || 'The handoff could not be verified.', 'error');
             } finally {
@@ -4581,7 +4720,7 @@
             { value: 'searching', label: 'Searching' },
             { value: 'finder-contacted', label: 'Finder contacted' },
             { value: 'meeting-arranged', label: 'Meeting arranged' },
-            { value: 'returned', label: 'Returned' }
+            { value: 'returned', label: 'Returned Safely' }
         ];
         const RECOVERY_MILESTONES = [
             { label: 'Reported Lost', icon: '!' },
@@ -4742,6 +4881,7 @@
                 emptyState.classList.add('hidden');
                 grid.innerHTML = items.map(item => {
                     const progressStatus = getItemProgressStatus(item);
+                    const generatedPin = generatedHandoffPins.get(item.id);
                     return `
                     <div class="bg-white rounded-xl border ${item.isLost ? 'lost-focus-card border-amber-300 ring-2 ring-amber-100' : 'border-slate-200'} p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
                         <div>
@@ -4768,6 +4908,8 @@
                             </div>
                             ${renderRecoveryStepper(item)}
                             ${item.reward ? `<p class="text-xs font-semibold text-amber-600 mb-2"><i class="fa-solid fa-gift mr-1"></i> ${escapeHtml(item.reward)}</p>` : ''}
+                            ${Number(item.coinBounty) > 0 ? `<p class="text-xs font-bold text-yellow-700 mb-2"><i class="fa-solid fa-coins mr-1"></i> +${Number(item.coinBounty)} Coins on Return${item.coinBountyPending ? ' · pending cloud sync' : ''}</p>` : ''}
+                            ${item.returnVerifiedAt ? '<p class="mb-2 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800"><i class="fa-solid fa-circle-check"></i> Item Returned &amp; Verified</p>' : ''}
                             <p class="text-xs text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 italic mb-4">"${escapeHtml(item.message || 'No custom note set.')}"</p>
                         </div>
 
@@ -4786,7 +4928,10 @@
                                     <button onclick="generateHandoffPin('${item.id}')" class="w-full py-1.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold">
                                         <i class="fa-solid fa-key mr-1"></i> Generate one-time return PIN
                                     </button>
-                                    <p id="handoff-pin-${item.id}" class="text-xs font-semibold text-emerald-800" aria-live="polite"></p>
+                                    <p id="handoff-pin-${item.id}" class="text-xs font-semibold text-emerald-800" aria-live="polite">${generatedPin ? `Share code ${escapeHtml(generatedPin.pin)} with the finder. Expires ${escapeHtml(new Date(generatedPin.expiresAt).toLocaleTimeString())}.` : ''}</p>
+                                    <button id="handoff-send-pin-${item.id}" type="button" onclick="sendHandoffPinInChat('${item.id}')" class="${generatedPin ? '' : 'hidden'} w-full py-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-lg text-xs font-semibold">
+                                        <i class="fa-solid fa-paper-plane mr-1"></i> Send PIN in Chat
+                                    </button>
                                 ` : '<p class="text-[11px] text-slate-500">Secure PIN handoff requires a cloud-backed QR tag.</p>'}
                             ` : ''}
 
@@ -5152,6 +5297,7 @@
                 owner: typeof owner === 'string' && owner.trim() ? owner.trim().slice(0, 80) : 'Locatelly user',
                 contact: typeof snapshot.contact === 'string' ? snapshot.contact.slice(0, 160) : '',
                 reward: typeof snapshot.reward === 'string' ? snapshot.reward.slice(0, 120) : '',
+                coinBounty: Number.isSafeInteger(snapshot.coinBounty) && snapshot.coinBounty > 0 ? Math.min(snapshot.coinBounty, 1000000) : 0,
                 message: typeof snapshot.message === 'string' ? snapshot.message.slice(0, 500) : '',
                 offlineInstructions: 'Use the contact details printed on the tag to reach the owner.',
                 isLost: snapshot.isLost === true || snapshot.l === 1,
@@ -6027,6 +6173,31 @@
         async function handleAddItemSubmit(e) {
             e.preventDefault();
             const form = e.currentTarget;
+            const coinBountyInput = document.getElementById('add-coin-bounty');
+            const coinBounty = Number(coinBountyInput.value || 0);
+            if (!Number.isSafeInteger(coinBounty) || coinBounty < 0 || coinBounty > 1000000) {
+                showToast('Enter a whole-number coin reward between 0 and 1,000,000.', 'warning');
+                coinBountyInput.focus();
+                return;
+            }
+            if (coinBounty > 0) {
+                if (!accountSession) {
+                    showToast('Sign in before offering a coin reward.', 'warning');
+                    switchView('settings');
+                    return;
+                }
+                try {
+                    if (!accountProfile) await loadAccountProfile();
+                } catch (error) {
+                    showToast(error.message || 'Could not load your coin balance.', 'error');
+                    return;
+                }
+                if (coinBounty > Number(accountProfile?.coins || 0)) {
+                    showToast('Coin reward cannot exceed your available balance.', 'warning');
+                    coinBountyInput.focus();
+                    return;
+                }
+            }
             const photoInput = document.getElementById('add-photo');
             const photoFile = photoInput.files && photoInput.files[0];
             let photoDataUrl = '';
@@ -6054,6 +6225,8 @@
                 owner: document.getElementById('add-owner').value,
                 contact: document.getElementById('add-contact').value,
                 reward: document.getElementById('add-reward').value,
+                coinBounty,
+                coinBountyPending: coinBounty > 0,
                 message: document.getElementById('add-message').value,
                 offlineInstructions: document.getElementById('add-offline-instructions').value.trim(),
                 isLost: false,
@@ -6074,9 +6247,13 @@
 
             let remotePublishMessage = 'Cloud publishing is unavailable; this QR still opens an offline recovery page. Configure Supabase for finder reports.';
             try {
+                const accessToken = await getAccountAccessToken();
                 const response = await fetch('/api/public/items', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+                    },
                     body: JSON.stringify({
                         ownerToken: newItem.ownerAccessToken,
                         name: newItem.name,
@@ -6086,6 +6263,7 @@
                         reward: newItem.reward,
                         message: newItem.message,
                         offlineInstructions: newItem.offlineInstructions,
+                        coinBounty,
                         legacyId: newItem.id,
                         isLost: newItem.isLost
                     })
@@ -6098,11 +6276,16 @@
                     throw new Error('The cloud service did not return a valid QR tag ID.');
                 }
                 newItem.publicId = result.publicId;
+                newItem.coinBountyPending = false;
+                if (Number.isFinite(result.coinsBalance) && accountProfile) {
+                    accountProfile = { ...accountProfile, coins: result.coinsBalance };
+                    updateAccountUI();
+                }
                 saveData();
                 remotePublishMessage = 'QR tag is ready for cross-phone scans. Finder reports sync while this owner dashboard is open.';
             } catch (error) {
                 console.error('Unable to publish item for cross-device scans:', error);
-                remotePublishMessage = error.message || remotePublishMessage;
+                remotePublishMessage = `${error.message || remotePublishMessage}${coinBounty > 0 ? ' The coin reward remains pending until this tag syncs online.' : ''}`;
             }
 
             closeModal('modal-add-item');
@@ -6701,6 +6884,7 @@
             const badge = document.getElementById('finder-status-badge');
             const directContact = document.getElementById('finder-direct-contact');
             const rewardBadge = document.getElementById('finder-reward-badge');
+            const coinBountyBadge = document.getElementById('finder-coin-bounty-badge');
             const photo = document.getElementById('finder-item-photo');
 
             document.getElementById('finder-item-name').textContent = item.name;
@@ -6720,6 +6904,15 @@
             } else {
                 rewardBadge.classList.add('hidden');
             }
+            if (Number(item.coinBounty) > 0) {
+                coinBountyBadge.textContent = item.coinBountyPending || item.fallbackOnly
+                    ? `🪙 +${Number(item.coinBounty)} Coins · Pending cloud sync`
+                    : `🪙 +${Number(item.coinBounty)} Coins on Return`;
+                coinBountyBadge.classList.remove('hidden');
+            } else {
+                coinBountyBadge.classList.add('hidden');
+            }
+            document.getElementById('finder-returned-status').classList.toggle('hidden', !item.returnVerifiedAt);
 
             if (item.isLost) {
                 headerBg.className = "p-6 text-white text-center transition-colors bg-gradient-to-r from-amber-500 to-red-600 shadow-md";
@@ -6735,7 +6928,13 @@
                 directContact.classList.add('hidden');
             }
             const handoffSection = document.getElementById('handoff-confirmation');
-            handoffSection.classList.toggle('hidden', !(remoteFinderItem && !remoteFinderItem.fallbackOnly && remoteFinderItem.id === item.id && item.isLost));
+            const handoffItemId = item.publicId || item.id;
+            const handoffAvailable = !item.fallbackOnly
+                && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(handoffItemId)
+                && item.isLost;
+            handoffSection.classList.toggle('hidden', !handoffAvailable);
+            const signInButton = document.getElementById('handoff-signin-button');
+            signInButton.classList.toggle('hidden', !!accountSession || !handoffAvailable);
             applyFinderLanguage();
         }
 
@@ -6809,9 +7008,13 @@
             submitButton.disabled = true;
             try {
                 if (item.ownerAccessToken && !item.publicId) {
+                    const ownerAccountToken = accountSession ? await getAccountAccessToken() : null;
                     const response = await fetch('/api/public/items/legacy', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...(ownerAccountToken ? { Authorization: `Bearer ${ownerAccountToken}` } : {})
+                        },
                         body: JSON.stringify({
                             legacyId: item.id,
                             ownerToken: item.ownerAccessToken,
@@ -6822,12 +7025,14 @@
                             reward: item.reward || '',
                             message: item.message || '',
                             offlineInstructions: item.offlineInstructions || '',
+                            ...(Number.isSafeInteger(item.coinBounty) ? { coinBounty: item.coinBounty } : {}),
                             isLost: !!item.isLost
                         })
                     });
                     const result = await response.json().catch(() => ({}));
                     if (!response.ok) throw new Error(result.error || 'Could not sync this older tag.');
                     item.publicId = result.publicId;
+                    item.coinBountyPending = false;
                     saveData();
                 }
 
@@ -7140,6 +7345,13 @@
             document.getElementById('chat-input').placeholder = sender === 'owner'
                 ? 'Type reply to finder...'
                 : 'Type a message to the owner...';
+            const chatItem = items.find(item => item.id === alert.itemId || item.publicId === alert.publicItemId)
+                || (remoteFinderItem?.id === (alert.publicItemId || alert.itemId) ? remoteFinderItem : null);
+            const chatHandoff = document.getElementById('chat-handoff-verification');
+            chatHandoff.classList.toggle(
+                'hidden',
+                sender !== 'finder' || !alert.claimSessionId || !chatItem?.isLost || !!alert.chatClosed
+            );
             document.querySelectorAll('#modal-chat form input, #modal-chat form button').forEach(control => {
                 control.disabled = !!alert.chatClosed;
             });

@@ -2,10 +2,11 @@ import { createHash, randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
 import {
   BackendNotConfiguredError,
+  getBearerToken,
+  getSupabaseUser,
   hashOwnerToken,
   hashRateLimitKey,
   hasValidOwnerToken,
-  requireSupabaseUser,
   supabaseRest,
   SupabaseRequestError,
 } from "@/lib/Locatelly-backend";
@@ -23,7 +24,7 @@ export async function POST(
   const { id } = await params;
   if (!isValidItemId(id)) return NextResponse.json({ error: "Item not found." }, { status: 404 });
 
-  let body: { action?: unknown; pin?: unknown };
+  let body: { action?: unknown; pin?: unknown; claimSessionId?: unknown; claimToken?: unknown };
   try {
     const parsed: unknown = await request.json();
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -60,7 +61,23 @@ export async function POST(
       if (typeof body.pin !== "string" || !/^\d{4}$/.test(body.pin)) {
         return NextResponse.json({ error: "Enter the 4-digit handoff code." }, { status: 400 });
       }
-      const finder = await requireSupabaseUser(request);
+      if (body.claimSessionId !== undefined
+        && (typeof body.claimSessionId !== "string" || !isValidItemId(body.claimSessionId))) {
+        return NextResponse.json({ error: "A valid finder chat session is required." }, { status: 400 });
+      }
+      if (body.claimToken !== undefined
+        && (typeof body.claimToken !== "string" || !/^[a-f0-9]{64}$/i.test(body.claimToken))) {
+        return NextResponse.json({ error: "The anonymous finder chat credential is invalid." }, { status: 400 });
+      }
+      const token = getBearerToken(request);
+      const isJwt = !!token && token.split(".").length === 3;
+      const finder = isJwt && token ? await getSupabaseUser(token) : null;
+      const finderCapabilityToken = typeof body.claimToken === "string"
+        ? body.claimToken
+        : token && !isJwt ? token : null;
+      if (!finder && (!body.claimSessionId || !finderCapabilityToken)) {
+        return NextResponse.json({ error: "Sign in or open the anonymous finder chat before verifying this return." }, { status: 401 });
+      }
       const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
       const clientAddress = request.headers.get("x-real-ip") || forwardedFor || "unknown";
       await supabaseRest<boolean>("rpc/check_tag_handoff_verify_rate_limit", {
@@ -72,12 +89,16 @@ export async function POST(
         verified: boolean;
         coins_awarded: number;
         coins_balance: number | null;
+        coin_bounty_awarded: number;
+        return_verified_at: string | null;
       }>>("rpc/complete_tag_handoff", {
         method: "POST",
         body: JSON.stringify({
           p_item_id: id,
           p_pin_hash: pinHash,
-          p_finder_user_id: finder.id,
+          p_finder_user_id: finder?.id ?? null,
+          p_claim_session_id: typeof body.claimSessionId === "string" ? body.claimSessionId : null,
+          p_finder_token_hash: finderCapabilityToken ? hashOwnerToken(finderCapabilityToken) : null,
         }),
       });
       if (!result[0]?.verified) {
@@ -90,6 +111,8 @@ export async function POST(
         verified: true,
         coinsAwarded: result[0].coins_awarded,
         coinsBalance: result[0].coins_balance,
+        coinBountyAwarded: result[0].coin_bounty_awarded,
+        returnVerifiedAt: result[0].return_verified_at,
       });
     }
 

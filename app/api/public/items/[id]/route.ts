@@ -13,6 +13,8 @@ type PublicItemRow = {
   offline_instructions: string;
   is_lost: boolean;
   contact: string;
+  coin_bounty: number;
+  return_verified_at: string | null;
 };
 
 export async function GET(
@@ -27,7 +29,7 @@ export async function GET(
   try {
     const query = new URLSearchParams({
       id: `eq.${id}`,
-      select: "id,name,category,owner_name,reward,message,offline_instructions,is_lost,contact",
+      select: "id,name,category,owner_name,reward,message,offline_instructions,is_lost,contact,coin_bounty,return_verified_at",
       limit: "1",
     });
     const rows = await supabaseRest<PublicItemRow[]>(`tag_items?${query}`);
@@ -43,6 +45,8 @@ export async function GET(
       message: item.message,
       offlineInstructions: item.offline_instructions,
       isLost: item.is_lost,
+      coinBounty: item.coin_bounty,
+      returnVerifiedAt: item.return_verified_at,
       contact: item.is_lost ? item.contact : "",
     });
   } catch (error) {

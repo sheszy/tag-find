@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   BackendNotConfiguredError,
+  getBearerToken,
+  getSupabaseUser,
   hashOwnerToken,
   hashRateLimitKey,
   supabaseRest,
@@ -20,11 +22,14 @@ type LegacyItemBody = {
   message?: unknown;
   offlineInstructions?: unknown;
   isLost?: unknown;
+  coinBounty?: unknown;
 };
 
 type LegacyItemRow = {
   id: string;
   owner_token_hash: string;
+  owner_user_id: string | null;
+  coin_bounty: number;
 };
 
 const legacyIdPattern = /^[a-zA-Z0-9._-]{1,120}$/;
@@ -51,7 +56,10 @@ function isValidBody(body: LegacyItemBody): body is LegacyItemBody & {
     && typeof body.reward === "string" && body.reward.length <= 120
     && typeof body.message === "string" && body.message.length <= 500
     && typeof body.offlineInstructions === "string" && body.offlineInstructions.length <= 240
-    && typeof body.isLost === "boolean";
+    && typeof body.isLost === "boolean"
+    && (body.coinBounty === undefined
+      || (typeof body.coinBounty === "number"
+        && Number.isSafeInteger(body.coinBounty) && body.coinBounty >= 0 && body.coinBounty <= 1000000));
 }
 
 function errorResponse(error: unknown) {
@@ -79,43 +87,43 @@ export async function POST(request: Request) {
   const ownerTokenHash = hashOwnerToken(body.ownerToken);
   const existingQuery = new URLSearchParams({
     legacy_id: `eq.${body.legacyId}`,
-    select: "id,owner_token_hash",
+    select: "id,owner_token_hash,owner_user_id,coin_bounty",
     limit: "1",
   });
 
   try {
+    const accessToken = getBearerToken(request);
+    const owner = accessToken ? await getSupabaseUser(accessToken) : null;
+    const coinBounty = typeof body.coinBounty === "number" ? body.coinBounty : 0;
     const existing = await supabaseRest<LegacyItemRow[]>(`tag_items?${existingQuery}`);
     if (existing[0]) {
       if (existing[0].owner_token_hash !== ownerTokenHash) {
         return NextResponse.json({ error: "This older tag is already linked to another owner key." }, { status: 403 });
       }
-      const updateQuery = new URLSearchParams({
-        id: `eq.${existing[0].id}`,
-        owner_token_hash: `eq.${ownerTokenHash}`,
+    } else {
+      const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+      const clientAddress = request.headers.get("x-real-ip") || forwardedFor || "unknown";
+      await supabaseRest<boolean>("rpc/check_tag_creation_rate_limit", {
+        method: "POST",
+        body: JSON.stringify({ p_ip_hash: hashRateLimitKey(`tag-create:${clientAddress}`) }),
       });
-      await supabaseRest(`tag_items?${updateQuery}`, {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          name: body.name.trim(),
-          category: body.category,
-          owner_name: body.owner.trim(),
-          contact: body.contact,
-          reward: body.reward,
-          message: body.message,
-          offline_instructions: body.offlineInstructions,
-          is_lost: body.isLost,
-        }),
-      });
-      return NextResponse.json({ publicId: existing[0].id });
     }
 
-    const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-    const clientAddress = request.headers.get("x-real-ip") || forwardedFor || "unknown";
-    await supabaseRest<boolean>("rpc/check_tag_creation_rate_limit", {
-      method: "POST",
-      body: JSON.stringify({ p_ip_hash: hashRateLimitKey(`tag-create:${clientAddress}`) }),
-    });
+    if (existing[0]?.owner_user_id && owner && existing[0].owner_user_id !== owner.id) {
+      return NextResponse.json({ error: "Sign in with the account linked to this item before changing its coin reward." }, { status: 403 });
+    }
+    const ownerUserId = owner?.id ?? existing[0]?.owner_user_id ?? null;
+    const effectiveCoinBounty = owner
+      ? body.coinBounty === undefined && existing[0]
+        ? Number(existing[0].coin_bounty || 0)
+        : coinBounty
+      : existing[0] ? Number(existing[0].coin_bounty || 0) : coinBounty;
+    if (!owner && coinBounty > 0 && coinBounty !== Number(existing[0]?.coin_bounty || 0)) {
+      return NextResponse.json({ error: "Sign in before changing or funding a coin bounty." }, { status: 401 });
+    }
+    if (effectiveCoinBounty > 0 && !ownerUserId) {
+      return NextResponse.json({ error: "Sign in before offering a coin bounty." }, { status: 401 });
+    }
 
     const publicId = await supabaseRest<string>("rpc/register_legacy_tag", {
       method: "POST",
@@ -130,10 +138,12 @@ export async function POST(request: Request) {
         p_message: body.message,
         p_offline_instructions: body.offlineInstructions,
         p_is_lost: body.isLost,
+        p_owner_user_id: ownerUserId,
+        p_coin_bounty: effectiveCoinBounty,
       }),
     });
     if (!uuidPattern.test(publicId)) throw new Error("The cloud service did not return a valid tag ID.");
-    return NextResponse.json({ publicId }, { status: 201 });
+    return NextResponse.json({ publicId, coinBounty: effectiveCoinBounty }, { status: existing[0] ? 200 : 201 });
   } catch (error) {
     return errorResponse(error);
   }

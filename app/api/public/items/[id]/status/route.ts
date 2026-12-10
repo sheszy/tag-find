@@ -80,7 +80,14 @@ export async function PATCH(
       headers: { Prefer: "return=representation" },
       body: JSON.stringify({
         is_lost: body.isLost,
-        ...(body.isLost && !owned[0].is_lost ? { lost_at: new Date().toISOString() } : {}),
+        ...(body.isLost && !owned[0].is_lost
+          ? {
+              lost_at: new Date().toISOString(),
+              return_verified_at: null,
+              return_pin_hash: null,
+              return_pin_expires_at: null,
+            }
+          : {}),
       }),
     });
     if (!updated.length) return NextResponse.json({ error: "Owner authorization failed." }, { status: 403 });

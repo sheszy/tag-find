@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
-import { BackendNotConfiguredError, hashOwnerToken, hashRateLimitKey, supabaseRest, SupabaseRequestError } from "@/lib/Locatelly-backend";
+import {
+  BackendNotConfiguredError,
+  getBearerToken,
+  getSupabaseUser,
+  hashOwnerToken,
+  hashRateLimitKey,
+  supabaseRest,
+  SupabaseRequestError,
+} from "@/lib/Locatelly-backend";
 
 export const runtime = "nodejs";
 
@@ -14,6 +22,7 @@ type NewItemBody = {
   offlineInstructions?: string;
   legacyId?: string;
   isLost?: boolean;
+  coinBounty?: number;
 };
 
 const textWithin = (value: unknown, limit: number): value is string =>
@@ -40,6 +49,7 @@ export async function POST(request: Request) {
     !textWithin(body.reward, 120) ||
     !textWithin(body.message, 500) ||
     !textWithin(body.offlineInstructions, 240) ||
+    (body.coinBounty !== undefined && (!Number.isSafeInteger(body.coinBounty) || body.coinBounty < 0 || body.coinBounty > 1000000)) ||
     (body.legacyId !== undefined && (
       typeof body.legacyId !== "string" ||
       !legacyIdPattern.test(body.legacyId) ||
@@ -54,31 +64,42 @@ export async function POST(request: Request) {
 
   try {
     const id = crypto.randomUUID();
+    const accessToken = getBearerToken(request);
+    const owner = accessToken ? await getSupabaseUser(accessToken) : null;
+    const coinBounty = body.coinBounty ?? 0;
+    if (coinBounty > 0 && !owner) {
+      return NextResponse.json({ error: "Sign in before offering a coin bounty." }, { status: 401 });
+    }
     const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
     const clientAddress = request.headers.get("x-real-ip") || forwardedFor || "unknown";
     await supabaseRest<boolean>("rpc/check_tag_creation_rate_limit", {
       method: "POST",
       body: JSON.stringify({ p_ip_hash: hashRateLimitKey(`tag-create:${clientAddress}`) }),
     });
-    await supabaseRest("tag_items", {
+    const created = await supabaseRest<Array<{ item_id: string; coins_balance: number | null }>>("rpc/create_tag_item_with_bounty", {
       method: "POST",
-      headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
-        id,
-        legacy_id: body.legacyId?.trim() || null,
-        owner_token_hash: hashOwnerToken(body.ownerToken),
-        name: body.name.trim(),
-        category: body.category,
-        owner_name: body.owner.trim(),
-        contact: body.contact,
-        reward: body.reward,
-        message: body.message,
-        offline_instructions: body.offlineInstructions,
-        is_lost: body.isLost,
+        p_item_id: id,
+        p_legacy_id: body.legacyId?.trim() || null,
+        p_owner_token_hash: hashOwnerToken(body.ownerToken),
+        p_name: body.name.trim(),
+        p_category: body.category,
+        p_owner_name: body.owner.trim(),
+        p_contact: body.contact,
+        p_reward: body.reward,
+        p_message: body.message,
+        p_offline_instructions: body.offlineInstructions,
+        p_is_lost: body.isLost,
+        p_owner_user_id: owner?.id ?? null,
+        p_coin_bounty: coinBounty,
       }),
     });
-
-    return NextResponse.json({ publicId: id }, { status: 201 });
+    if (created[0]?.item_id !== id) throw new Error("The cloud service did not confirm the item.");
+    return NextResponse.json({
+      publicId: id,
+      coinBounty,
+      coinsBalance: created[0].coins_balance,
+    }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not publish this item.";
     const status = error instanceof BackendNotConfiguredError ? 503
