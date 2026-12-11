@@ -7,6 +7,7 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import "@capacitor/geolocation";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;

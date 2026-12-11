@@ -2013,8 +2013,9 @@
                         <input id="retrace-time" type="time" required class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white">
                     </div>
                     <div>
-                        <label for="retrace-location" class="block text-xs font-semibold text-slate-600 mb-1">Place or address note</label>
-                        <input id="retrace-location" type="text" maxlength="160" placeholder="e.g. Campus Library, second floor" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white">
+                        <label for="retrace-location" class="block text-xs font-semibold text-slate-600 mb-1">Manual checkpoint / place name (works without GPS)</label>
+                        <input id="retrace-location" type="text" maxlength="160" placeholder="e.g. Campus Library, second floor" aria-describedby="retrace-manual-hint" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white">
+                        <p id="retrace-manual-hint" class="mt-1 text-[10px] text-slate-500">Enter a place name to add a checkpoint even when location access or GPS signal is unavailable.</p>
                     </div>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2">
@@ -2126,7 +2127,13 @@
         let qrScannerCanvas = null;
         let retraceArStream = null;
         let retraceWatchId = null;
+        let retraceWatchIsNative = false;
+        let retraceArWatchGeneration = 0;
         let retraceMapWatchId = null;
+        let retraceMapWatchIsNative = false;
+        let retraceMapWatchGeneration = 0;
+        let retraceMapWatchPending = false;
+        let retraceLocationPaused = false;
         let retraceCurrentPosition = null;
         let retraceBreadcrumb = [];
         let retraceMap = null;
@@ -2138,6 +2145,7 @@
         const PING_SOUND_IDS = new Set(['classic-radar', 'arcade-8bit', 'urgent-double', 'soft-bell', 'silent', 'custom']);
         const DEFAULT_APP_SETTINGS = { compact: false, reducedMotion: false, theme: 'system', pingSound: 'classic-radar' };
         let appSettings = loadAppSettings();
+        const activeToastMessages = new Map();
         const DEFAULT_THEME_COLORS = { background: '#00008B', accent: '#60A5FA' };
         let themeColors = loadCustomColors();
         const SHOP_CATALOG = [
@@ -5935,69 +5943,212 @@
             if (centerMap) retraceMap.setView(location, Math.max(retraceMap.getZoom(), 15), { animate: true });
         }
 
-        function stopRetraceLocationWatch() {
-            if (retraceMapWatchId !== null && navigator.geolocation) {
-                navigator.geolocation.clearWatch(retraceMapWatchId);
-                retraceMapWatchId = null;
+        function getNativeRetraceGeolocation() {
+            const candidates = [window];
+            if (window.parent !== window) {
+                try {
+                    candidates.push(window.parent);
+                } catch (error) {
+                    console.warn('Could not access the native location bridge:', error);
+                }
+            }
+            for (const hostWindow of candidates) {
+                const capacitor = hostWindow.Capacitor;
+                const geolocation = capacitor?.Plugins?.Geolocation;
+                if (capacitor?.isNativePlatform?.()
+                    && capacitor.isPluginAvailable?.('Geolocation')
+                    && typeof geolocation?.requestPermissions === 'function'
+                    && typeof geolocation?.getCurrentPosition === 'function'
+                    && typeof geolocation?.watchPosition === 'function'
+                    && typeof geolocation?.clearWatch === 'function') {
+                    return geolocation;
+                }
+            }
+            return null;
+        }
+
+        function isRetracePermissionDenied(error) {
+            const code = error?.code;
+            const message = String(error?.message || '');
+            return code === 1
+                || String(code).toUpperCase() === 'PERMISSION_DENIED'
+                || /user denied geolocation|permission denied|location permission.*(?:denied|not granted)|permission.*not granted/i.test(message);
+        }
+
+        function makeRetracePermissionDeniedError() {
+            const error = new Error('User denied Geolocation');
+            error.code = 1;
+            return error;
+        }
+
+        async function requestNativeRetraceLocationPermission(nativeGeolocation) {
+            const permission = await nativeGeolocation.requestPermissions();
+            if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') {
+                throw makeRetracePermissionDeniedError();
             }
         }
 
-        function startRetraceLocationWatch() {
-            if (!navigator.geolocation || retraceMapWatchId !== null) return;
-            retraceMapWatchId = navigator.geolocation.watchPosition(
-                position => {
-                    const next = {
-                        latitude: position.coords.latitude,
-                        longitude: position.coords.longitude,
-                        accuracy: position.coords.accuracy
-                    };
-                    const previous = retraceBreadcrumb[retraceBreadcrumb.length - 1];
-                    if (!previous || getDistanceMeters(previous.latitude, previous.longitude, next.latitude, next.longitude) >= 2) {
-                        retraceBreadcrumb.push(next);
-                    }
-                    retraceCurrentPosition = next;
-                    const item = items.find(existing => existing.id === activeRetraceItemId);
-                    renderRetraceProximity(item?.retraceStops || []);
-                    renderRetraceMap(item?.retraceStops || []);
-                    updateRetraceMapPosition(true);
-                    drawRetraceArOverlay();
-                },
-                error => {
-                    stopRetraceLocationWatch();
-                    const caption = document.getElementById('retrace-map-caption');
-                    if (caption) caption.textContent = `Live GPS tracking stopped: ${error.message}`;
-                    showToast(`Live GPS tracking stopped: ${error.message}`, 'warning');
-                },
-                { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
-            );
-        }
+        async function getRetraceCurrentPosition() {
+            const nativeGeolocation = getNativeRetraceGeolocation();
+            if (nativeGeolocation) {
+                await requestNativeRetraceLocationPermission(nativeGeolocation);
+                return nativeGeolocation.getCurrentPosition({
+                    enableHighAccuracy: true,
+                    timeout: 10000
+                });
+            }
 
-        function refreshRetracePosition() {
             if (!navigator.geolocation) {
-                showToast('Geolocation is not supported by this browser.', 'warning');
-                return;
+                const error = new Error('Geolocation is not supported by this browser.');
+                error.code = 2;
+                throw error;
             }
+            return new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 5000
+                });
+            });
+        }
+
+        function handleRetraceLocationError(error, source) {
+            const permissionDenied = isRetracePermissionDenied(error);
+            const message = permissionDenied
+                ? 'Location access is blocked. Enable Location in browser or Android app permissions to trace your path.'
+                : `Could not retrieve GPS location: ${error?.message || 'Location is unavailable.'}`;
+            if (source === 'capture') {
+                const coordsInput = document.getElementById('retrace-coords');
+                const gpsButton = document.getElementById('retrace-use-gps');
+                if (coordsInput) coordsInput.placeholder = 'GPS coordinates (optional)';
+                if (gpsButton) {
+                    gpsButton.disabled = false;
+                    gpsButton.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Use My GPS';
+                }
+            }
+            if (source === 'refresh') {
+                const panel = document.getElementById('retrace-proximity-status');
+                if (panel) {
+                    panel.innerHTML = `<p class="text-sm font-semibold text-slate-700">Location unavailable</p><p class="text-xs text-slate-500 mt-1">${escapeHtml(message)}</p>`;
+                }
+            }
+            const caption = document.getElementById('retrace-map-caption');
+            if (caption) caption.textContent = permissionDenied ? message : `Location unavailable: ${error?.message || 'Unknown GPS error.'}`;
+            const arStatus = document.getElementById('retrace-ar-status');
+            if (source === 'ar' && arStatus) arStatus.textContent = permissionDenied ? message : `GPS unavailable: ${error?.message || 'Unknown GPS error.'}`;
+
+            if (permissionDenied) {
+                retraceLocationPaused = true;
+                stopRetraceLocationWatch();
+                stopRetraceAR();
+                showToast(message, 'warning', 'retrace-location-permission-denied');
+            } else {
+                if (source === 'watch') stopRetraceLocationWatch();
+                if (source === 'ar') stopRetraceAR();
+                showToast(message, 'warning');
+            }
+        }
+
+        function stopRetraceLocationWatch() {
+            retraceMapWatchGeneration += 1;
+            retraceMapWatchPending = false;
+            if (retraceMapWatchId === null) return;
+            if (retraceMapWatchIsNative) {
+                const nativeGeolocation = getNativeRetraceGeolocation();
+                if (nativeGeolocation) nativeGeolocation.clearWatch({ id: retraceMapWatchId }).catch(error => console.warn('Could not stop native location watch:', error));
+            } else if (navigator.geolocation) {
+                navigator.geolocation.clearWatch(retraceMapWatchId);
+            }
+            retraceMapWatchId = null;
+            retraceMapWatchIsNative = false;
+        }
+
+        function handleRetraceMapPosition(position) {
+            if (!position) return;
+            const next = {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+                accuracy: position.coords.accuracy
+            };
+            const previous = retraceBreadcrumb[retraceBreadcrumb.length - 1];
+            if (!previous || getDistanceMeters(previous.latitude, previous.longitude, next.latitude, next.longitude) >= 2) {
+                retraceBreadcrumb.push(next);
+            }
+            retraceCurrentPosition = next;
+            const item = items.find(existing => existing.id === activeRetraceItemId);
+            renderRetraceProximity(item?.retraceStops || []);
+            renderRetraceMap(item?.retraceStops || []);
+            updateRetraceMapPosition(true);
+            drawRetraceArOverlay();
+        }
+
+        async function startRetraceLocationWatch() {
+            if (retraceLocationPaused || retraceMapWatchId !== null || retraceMapWatchPending) return;
+            const generation = ++retraceMapWatchGeneration;
+            const options = { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 };
+            retraceMapWatchPending = true;
+            try {
+                const nativeGeolocation = getNativeRetraceGeolocation();
+                if (nativeGeolocation) {
+                    await requestNativeRetraceLocationPermission(nativeGeolocation);
+                    if (generation !== retraceMapWatchGeneration || retraceLocationPaused) return;
+                    const watchId = await nativeGeolocation.watchPosition(options, (position, error) => {
+                        if (error) {
+                            handleRetraceLocationError(error, 'watch');
+                        } else {
+                            handleRetraceMapPosition(position);
+                        }
+                    });
+                    if (generation !== retraceMapWatchGeneration || retraceLocationPaused) {
+                        await nativeGeolocation.clearWatch({ id: watchId });
+                        return;
+                    }
+                    retraceMapWatchId = watchId;
+                    retraceMapWatchIsNative = true;
+                } else {
+                    if (!navigator.geolocation) {
+                        const error = new Error('Geolocation is not supported by this browser.');
+                        error.code = 2;
+                        throw error;
+                    }
+                    const watchId = navigator.geolocation.watchPosition(
+                        handleRetraceMapPosition,
+                        error => handleRetraceLocationError(error, 'watch'),
+                        options
+                    );
+                    if (generation !== retraceMapWatchGeneration || retraceLocationPaused) {
+                        navigator.geolocation.clearWatch(watchId);
+                        return;
+                    }
+                    retraceMapWatchId = watchId;
+                    retraceMapWatchIsNative = false;
+                }
+            } catch (error) {
+                if (generation === retraceMapWatchGeneration) handleRetraceLocationError(error, 'watch');
+            } finally {
+                if (generation === retraceMapWatchGeneration) retraceMapWatchPending = false;
+            }
+        }
+
+        async function refreshRetracePosition() {
+            retraceLocationPaused = false;
             const panel = document.getElementById('retrace-proximity-status');
             if (panel) panel.innerHTML = '<p class="text-sm font-semibold text-slate-700">Checking your location…</p><p class="text-xs text-slate-500 mt-1">Waiting for the device GPS.</p>';
-            navigator.geolocation.getCurrentPosition(
-                position => {
-                    retraceCurrentPosition = {
-                        latitude: position.coords.latitude,
-                        longitude: position.coords.longitude,
-                        accuracy: position.coords.accuracy
-                    };
-                    const item = items.find(i => i.id === activeRetraceItemId);
-                    renderRetraceProximity(item?.retraceStops || []);
-                    renderRetraceStops();
-                    updateRetraceMapPosition(true);
-                    drawRetraceArOverlay();
-                },
-                error => {
-                    if (panel) panel.innerHTML = `<p class="text-sm font-semibold text-slate-700">Location unavailable</p><p class="text-xs text-slate-500 mt-1">${escapeHtml(error.message)}</p>`;
-                    showToast(`Could not retrieve GPS location: ${error.message}`, 'warning');
-                },
-                { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
-            );
+            try {
+                const position = await getRetraceCurrentPosition();
+                retraceCurrentPosition = {
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude,
+                    accuracy: position.coords.accuracy
+                };
+                const item = items.find(i => i.id === activeRetraceItemId);
+                renderRetraceProximity(item?.retraceStops || []);
+                renderRetraceStops();
+                updateRetraceMapPosition(true);
+                drawRetraceArOverlay();
+            } catch (error) {
+                handleRetraceLocationError(error, 'refresh');
+            }
         }
 
         function updateRetraceHeading(event) {
@@ -6007,6 +6158,59 @@
                 retraceHeading = (360 - event.alpha + 360) % 360;
             }
             drawRetraceArOverlay();
+        }
+
+        function handleRetraceArPosition(position) {
+            if (!position) return;
+            retraceCurrentPosition = {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+                accuracy: position.coords.accuracy
+            };
+            const currentItem = items.find(i => i.id === activeRetraceItemId);
+            renderRetraceProximity(currentItem?.retraceStops || []);
+            renderRetraceStops();
+            drawRetraceArOverlay();
+        }
+
+        async function startRetraceArWatch() {
+            const generation = ++retraceArWatchGeneration;
+            const options = { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 };
+            const nativeGeolocation = getNativeRetraceGeolocation();
+            if (nativeGeolocation) {
+                await requestNativeRetraceLocationPermission(nativeGeolocation);
+                if (generation !== retraceArWatchGeneration || !retraceArStream) return;
+                const watchId = await nativeGeolocation.watchPosition(options, (position, error) => {
+                    if (error) {
+                        handleRetraceLocationError(error, 'ar');
+                    } else {
+                        handleRetraceArPosition(position);
+                    }
+                });
+                if (generation !== retraceArWatchGeneration || !retraceArStream) {
+                    await nativeGeolocation.clearWatch({ id: watchId });
+                    return;
+                }
+                retraceWatchId = watchId;
+                retraceWatchIsNative = true;
+                return;
+            }
+            if (!navigator.geolocation) {
+                const error = new Error('Geolocation is not supported by this browser.');
+                error.code = 2;
+                throw error;
+            }
+            const watchId = navigator.geolocation.watchPosition(
+                handleRetraceArPosition,
+                error => handleRetraceLocationError(error, 'ar'),
+                options
+            );
+            if (generation !== retraceArWatchGeneration || !retraceArStream) {
+                navigator.geolocation.clearWatch(watchId);
+                return;
+            }
+            retraceWatchId = watchId;
+            retraceWatchIsNative = false;
         }
 
         async function startRetraceAR() {
@@ -6025,11 +6229,18 @@
                 return;
             }
 
+            retraceLocationPaused = false;
             try {
                 if (startButton) {
                     startButton.disabled = true;
                     startButton.textContent = 'Starting camera view…';
                 }
+                const initialPosition = await getRetraceCurrentPosition();
+                retraceCurrentPosition = {
+                    latitude: initialPosition.coords.latitude,
+                    longitude: initialPosition.coords.longitude,
+                    accuracy: initialPosition.coords.accuracy
+                };
                 if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
                     try {
                         const permission = await DeviceOrientationEvent.requestPermission();
@@ -6047,31 +6258,17 @@
                 retraceOrientationHandler = updateRetraceHeading;
                 window.addEventListener('deviceorientation', retraceOrientationHandler, true);
 
-                if (navigator.geolocation) {
-                    retraceWatchId = navigator.geolocation.watchPosition(
-                        position => {
-                            retraceCurrentPosition = {
-                                latitude: position.coords.latitude,
-                                longitude: position.coords.longitude,
-                                accuracy: position.coords.accuracy
-                            };
-                            const currentItem = items.find(i => i.id === activeRetraceItemId);
-                            renderRetraceProximity(currentItem?.retraceStops || []);
-                            renderRetraceStops();
-                            drawRetraceArOverlay();
-                        },
-                        error => {
-                            if (status) status.textContent = `GPS unavailable: ${error.message}`;
-                        },
-                        { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
-                    );
-                }
+                await startRetraceArWatch();
                 if (status) status.textContent = retraceHeading === null
                     ? 'Camera ready · waiting for compass heading'
                     : 'Camera, compass, and GPS active';
                 drawRetraceArOverlay();
             } catch (error) {
                 stopRetraceAR();
+                if (isRetracePermissionDenied(error)) {
+                    handleRetraceLocationError(error, 'ar');
+                    return;
+                }
                 const message = error instanceof Error ? error.message : 'Camera search could not start.';
                 showToast(message, 'warning');
             }
@@ -6158,13 +6355,20 @@
         }
 
         function stopRetraceAR() {
+            retraceArWatchGeneration += 1;
             if (retraceArStream) {
                 retraceArStream.getTracks().forEach(track => track.stop());
                 retraceArStream = null;
             }
-            if (retraceWatchId !== null && navigator.geolocation) {
-                navigator.geolocation.clearWatch(retraceWatchId);
+            if (retraceWatchId !== null) {
+                if (retraceWatchIsNative) {
+                    const nativeGeolocation = getNativeRetraceGeolocation();
+                    if (nativeGeolocation) nativeGeolocation.clearWatch({ id: retraceWatchId }).catch(error => console.warn('Could not stop native AR location watch:', error));
+                } else if (navigator.geolocation) {
+                    navigator.geolocation.clearWatch(retraceWatchId);
+                }
                 retraceWatchId = null;
+                retraceWatchIsNative = false;
             }
             if (retraceOrientationHandler) {
                 window.removeEventListener('deviceorientation', retraceOrientationHandler, true);
@@ -6240,49 +6444,37 @@
             renderDashboard();
         }
 
-        function captureRetraceLocation() {
+        async function captureRetraceLocation() {
             const coordsInput = document.getElementById('retrace-coords');
             const gpsButton = document.getElementById('retrace-use-gps');
-            if (!navigator.geolocation) {
-                showToast('Geolocation is not supported by your browser.', 'error');
-                return;
-            }
-
+            retraceLocationPaused = false;
             coordsInput.placeholder = 'Fetching GPS coordinates...';
             gpsButton.disabled = true;
             gpsButton.textContent = 'Finding your location…';
-            navigator.geolocation.getCurrentPosition(
-                position => {
-                    const lat = position.coords.latitude.toFixed(5);
-                    const lng = position.coords.longitude.toFixed(5);
-                    coordsInput.value = `${lat}, ${lng}`;
-                    coordsInput.placeholder = 'GPS coordinates (optional)';
-                    gpsButton.disabled = false;
-                    gpsButton.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Use My GPS';
-                    retraceCurrentPosition = {
-                        latitude: position.coords.latitude,
-                        longitude: position.coords.longitude,
-                        accuracy: position.coords.accuracy
-                    };
-                    if (!retraceBreadcrumb.length) retraceBreadcrumb.push(retraceCurrentPosition);
-                    const item = items.find(existing => existing.id === activeRetraceItemId);
-                    renderRetraceProximity(item?.retraceStops || []);
-                    renderRetraceStops();
-                    updateRetraceMapPosition(true);
-                    startRetraceLocationWatch();
-                    renderRetraceMap(item?.retraceStops || []);
-                    showToast('Current GPS location added to this stop.', 'success');
-                },
-                error => {
-                    coordsInput.placeholder = 'GPS coordinates (optional)';
-                    gpsButton.disabled = false;
-                    gpsButton.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Use My GPS';
-                    const caption = document.getElementById('retrace-map-caption');
-                    if (caption) caption.textContent = `Location unavailable: ${error.message}`;
-                    showToast(`Could not retrieve GPS location: ${error.message}`, 'warning');
-                },
-                { enableHighAccuracy: true, timeout: 10000 }
-            );
+            try {
+                const position = await getRetraceCurrentPosition();
+                const lat = position.coords.latitude.toFixed(5);
+                const lng = position.coords.longitude.toFixed(5);
+                coordsInput.value = `${lat}, ${lng}`;
+                coordsInput.placeholder = 'GPS coordinates (optional)';
+                gpsButton.disabled = false;
+                gpsButton.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Use My GPS';
+                retraceCurrentPosition = {
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude,
+                    accuracy: position.coords.accuracy
+                };
+                if (!retraceBreadcrumb.length) retraceBreadcrumb.push(retraceCurrentPosition);
+                const item = items.find(existing => existing.id === activeRetraceItemId);
+                renderRetraceProximity(item?.retraceStops || []);
+                renderRetraceStops();
+                updateRetraceMapPosition(true);
+                startRetraceLocationWatch();
+                renderRetraceMap(item?.retraceStops || []);
+                showToast('Current GPS location added to this stop.', 'success');
+            } catch (error) {
+                handleRetraceLocationError(error, 'capture');
+            }
         }
 
         function recordFinderScanCheckpoint(itemId) {
@@ -7948,8 +8140,13 @@
             });
         }
 
-        function showToast(message, type = 'info') {
+        function showToast(message, type = 'info', dedupeKey = '') {
             const container = document.getElementById('toastContainer');
+            const toastMessage = String(message || '');
+            const key = dedupeKey || `${type}:${toastMessage.trim().toLowerCase()}`;
+            const existingToast = activeToastMessages.get(key);
+            if (existingToast?.isConnected) return existingToast;
+            activeToastMessages.delete(key);
             const toast = document.createElement('div');
             
             let bg = 'bg-slate-900 text-white';
@@ -7967,16 +8164,23 @@
 
             toast.className = `toast-enter p-4 rounded-xl shadow-xl ${bg} text-xs font-semibold flex items-center justify-between gap-3 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
             toast.innerHTML = `
-                <span class="min-w-0 flex-1 break-words"><i class="fa-solid ${icon} mr-1.5"></i> ${escapeHtml(message)}</span>
-                <button onclick="this.parentElement.remove()" class="shrink-0 p-1 opacity-70 hover:opacity-100" aria-label="Dismiss notification"><i class="fa-solid fa-xmark"></i></button>
+                <span class="min-w-0 flex-1 break-words"><i class="fa-solid ${icon} mr-1.5"></i> ${escapeHtml(toastMessage)}</span>
+                <button type="button" class="shrink-0 p-1 opacity-70 hover:opacity-100" aria-label="Dismiss notification"><i class="fa-solid fa-xmark"></i></button>
             `;
 
             container.appendChild(toast);
+            activeToastMessages.set(key, toast);
+            const dismissToast = () => {
+                toast.remove();
+                if (activeToastMessages.get(key) === toast) activeToastMessages.delete(key);
+            };
+            toast.querySelector('button').addEventListener('click', dismissToast);
             setTimeout(() => toast.classList.remove('translate-y-2', 'opacity-0'), 10);
             setTimeout(() => {
                 toast.classList.add('opacity-0');
-                setTimeout(() => toast.remove(), 300);
+                setTimeout(dismissToast, 300);
             }, 4000);
+            return toast;
         }
 
         function escapeHtml(str) {
