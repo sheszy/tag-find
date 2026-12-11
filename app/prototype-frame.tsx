@@ -20,10 +20,61 @@ export function PrototypeFrame({ src }: { src: string }) {
   const installPromptRef = useRef<InstallPromptEvent | null>(null);
   const pendingOAuthCallbackRef = useRef<string | null>(null);
 
+  const fallbackShareImages = async (
+    images: Array<{ fileName: string; dataUrl: string }>,
+    title: string,
+    postShareStatus: (status: { message?: string; error?: string }) => void,
+  ) => {
+    const files = images.map(({ fileName, dataUrl }) => {
+      const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+      }
+      return new File([new Blob([bytes], { type: "image/png" })], fileName, { type: "image/png" });
+    });
+
+    if (typeof navigator.share === "function" && navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({
+          title,
+          text: "Choose Print, Save, or another app to use this Locatelly PNG.",
+          files,
+        });
+        postShareStatus({ message: "Locatelly images shared successfully." });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          postShareStatus({ message: "Image sharing was canceled." });
+          return;
+        }
+      }
+    }
+
+    files.forEach((file, index) => {
+      const objectUrl = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = file.name;
+      link.style.display = "none";
+      document.body.appendChild(link);
+      window.setTimeout(() => {
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      }, index * 250);
+    });
+    postShareStatus({
+      message: files.length === 1
+        ? "Native file sharing is unavailable; the PNG download has started."
+        : `Native file sharing is unavailable; ${files.length} PNG downloads have started.`,
+    });
+  };
+
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
-
     const syncThemeBackground = () => {
       const color = localStorage.getItem("locatelly_custom_background");
       document.documentElement.style.setProperty(
@@ -213,52 +264,97 @@ export function PrototypeFrame({ src }: { src: string }) {
             window.location.origin,
           );
         };
-        if (!Capacitor.isNativePlatform()) {
-          postShareStatus({ error: "Native image sharing is only available in the Locatelly app." });
-          return;
-        }
         const images = event.data.images;
         if (!Array.isArray(images) || images.length < 1 || images.length > 12) {
           postShareStatus({ error: "The image export contains an invalid number of pages." });
           return;
         }
 
+        const parsedImages: Array<{ fileName: string; dataUrl: string; base64: string }> = [];
+        let totalBase64Length = 0;
+        for (let index = 0; index < images.length; index += 1) {
+          const image: unknown = images[index];
+          if (!image || typeof image !== "object") {
+            postShareStatus({ error: "The image export is invalid." });
+            return;
+          }
+          const dataUrl = "dataUrl" in image && typeof image.dataUrl === "string" ? image.dataUrl : "";
+          const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+          if (!match || match[1].length > 12_000_000) {
+            postShareStatus({ error: "The PNG image is invalid or too large to share." });
+            return;
+          }
+          totalBase64Length += match[1].length;
+          if (totalBase64Length > 24_000_000) {
+            postShareStatus({ error: "The sticker export is too large to share at once." });
+            return;
+          }
+          const fileName = "fileName" in image && typeof image.fileName === "string"
+            ? image.fileName.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 100)
+            : `locatelly-export-${index + 1}.png`;
+          const safeFileName = fileName.endsWith(".png") ? fileName : `${fileName}.png`;
+          parsedImages.push({ fileName: safeFileName, dataUrl, base64: match[1] });
+        }
+
+        const title = typeof event.data.title === "string"
+          ? event.data.title.slice(0, 100)
+          : "Locatelly print export";
+        const nativeCapacitor = (window as Window & { Capacitor?: typeof Capacitor }).Capacitor;
+        const isNativePlatform = nativeCapacitor !== undefined && Capacitor.isNativePlatform();
+        const canUseFilesystem = isNativePlatform && Capacitor.isPluginAvailable("Filesystem");
+        const canUseNativeShare = isNativePlatform && Capacitor.isPluginAvailable("Share");
+        if (!canUseFilesystem || !canUseNativeShare) {
+          try {
+            await fallbackShareImages(
+              parsedImages.map(({ fileName, dataUrl }) => ({ fileName, dataUrl })),
+              title,
+              postShareStatus,
+            );
+          } catch (error) {
+            postShareStatus({
+              error: error instanceof Error ? error.message : "Could not download or share this image.",
+            });
+          }
+          return;
+        }
+
         try {
-          let totalBase64Length = 0;
           const fileUris: string[] = [];
-          for (let index = 0; index < images.length; index += 1) {
-            const image: unknown = images[index];
-            if (!image || typeof image !== "object") throw new Error("The image export is invalid.");
-            const dataUrl = "dataUrl" in image && typeof image.dataUrl === "string" ? image.dataUrl : "";
-            const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-            if (!match || match[1].length > 12_000_000) {
-              throw new Error("The PNG image is invalid or too large to share.");
-            }
-            totalBase64Length += match[1].length;
-            if (totalBase64Length > 24_000_000) {
-              throw new Error("The sticker export is too large to share at once.");
-            }
-            const fileName = "fileName" in image && typeof image.fileName === "string"
-              ? image.fileName.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 100)
-              : `locatelly-export-${index + 1}.png`;
+          for (let index = 0; index < parsedImages.length; index += 1) {
+            const image = parsedImages[index];
             const file = await Filesystem.writeFile({
-              path: `${Date.now()}-${index + 1}-${fileName.endsWith(".png") ? fileName : `${fileName}.png`}`,
-              data: match[1],
+              path: `${Date.now()}-${index + 1}-${image.fileName}`,
+              data: image.base64,
               directory: Directory.Cache,
             });
             fileUris.push(file.uri);
           }
           await Share.share({
-            title: typeof event.data.title === "string" ? event.data.title.slice(0, 100) : "Locatelly print export",
+            title,
             text: "Choose Print, Save, or another app to use this Locatelly PNG.",
             files: fileUris,
             dialogTitle: "Print or share Locatelly PNG",
           });
           postShareStatus({ message: "Choose Print, Save, or another app from the Android share sheet." });
         } catch (error) {
-          postShareStatus({
-            error: error instanceof Error ? error.message : "Could not open Android sharing for this image.",
-          });
+          if (error instanceof DOMException && error.name === "AbortError") {
+            postShareStatus({ message: "Image sharing was canceled." });
+            return;
+          }
+          console.warn("Native Locatelly image sharing failed; using browser download fallback.", error);
+          try {
+            await fallbackShareImages(
+              parsedImages.map(({ fileName, dataUrl }) => ({ fileName, dataUrl })),
+              title,
+              postShareStatus,
+            );
+          } catch (fallbackError) {
+            postShareStatus({
+              error: fallbackError instanceof Error
+                ? fallbackError.message
+                : "Could not download or share this image.",
+            });
+          }
         }
         return;
       }
