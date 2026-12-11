@@ -1605,17 +1605,17 @@
     </div>
 
     <div id="modal-interface-customizer" class="modal-overlay hidden fixed inset-0 z-[110] grid place-items-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-labelledby="interface-customizer-heading">
-        <article class="w-full max-w-2xl overflow-hidden rounded-2xl border-2 border-slate-900 bg-white shadow-[6px_6px_0_#111827]">
+        <article class="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-slate-900 bg-white shadow-[6px_6px_0_#111827]">
             <header class="flex items-start justify-between gap-3 bg-indigo-950 p-5 text-white">
                 <div>
                     <p class="pixel-label text-[9px] text-indigo-200">YOUR LOCATELLY LOOK</p>
                     <h2 id="interface-customizer-heading" class="mt-1 text-2xl font-bold">Interface Customizer</h2>
-                    <p class="mt-1 text-xs text-indigo-100">Equip an unlocked theme to restyle the app's menus, cards, buttons, and panels.</p>
+                    <p class="mt-1 text-xs text-indigo-100">Manage one active choice in each category: interface theme, dashboard style, and QR tag design.</p>
                 </div>
                 <button type="button" onclick="closeModal('modal-interface-customizer')" class="grid h-9 w-9 place-items-center rounded-lg bg-white/15 text-xl hover:bg-white/25" aria-label="Close interface customizer">×</button>
             </header>
-            <div class="space-y-4 p-5">
-                <div id="interface-customizer-options" class="grid gap-3 sm:grid-cols-2" aria-live="polite"></div>
+            <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+                <div id="interface-customizer-options" class="grid gap-4" aria-live="polite"></div>
                 <div class="flex flex-wrap justify-end gap-2">
                     <button type="button" onclick="closeModal('modal-interface-customizer')" class="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Close</button>
                 </div>
@@ -2140,6 +2140,11 @@
             { id: 'qr-palette-mint', category: 'qr_palette', value: 'mint', name: 'Mint QR Palette', description: 'Deep green code on a pale mint field.', cost: 60, icon: 'fa-palette' },
             { id: 'qr-corner-soft', category: 'qr_corner', value: 'soft', name: 'Double-Line Corners', description: 'A double-line pixel frame detail.', cost: 40, icon: 'fa-qrcode' },
             { id: 'qr-badge-star', category: 'qr_badge', value: 'star', name: 'Star Pixel Badge', description: 'A tiny center badge on your QR code.', cost: 50, icon: 'fa-star' }
+        ];
+        const COSMETIC_GROUPS = [
+            { id: 'theme', slot: 'theme', title: 'Interface Themes', description: 'Choose one overall color theme.', categories: ['theme'] },
+            { id: 'dashboard_style', slot: 'dashboard_style', title: 'Dashboard & Card Styles', description: 'Choose one dashboard style at a time.', categories: ['wallpaper', 'card_style'] },
+            { id: 'qr_design', slot: 'qr_design', title: 'QR Tag Designs', description: 'Choose one frame, palette, corner, or badge design.', categories: ['qr_frame', 'qr_palette', 'qr_corner', 'qr_badge'] }
         ];
         let accountSession = loadAccountSession();
         let accountProfile = null;
@@ -3334,6 +3339,15 @@
             showToast('Signed out. Guest data remains on this device.', 'info');
         }
 
+        function getCosmeticGroup(category) {
+            return COSMETIC_GROUPS.find(group => group.categories.includes(category));
+        }
+
+        function isCosmeticEquipped(item, customizations = accountProfile?.customizations || {}) {
+            const group = getCosmeticGroup(item.category);
+            return !!group && (customizations[group.slot] ?? customizations[item.category]) === item.value;
+        }
+
         function applyAccountCustomizations() {
             const root = document.body;
             root.classList.remove('skin-neon', 'skin-sunset', 'skin-forest', 'skin-aurora', 'pattern-checker', 'card-flat');
@@ -3344,8 +3358,11 @@
             if (interfaceTheme !== 'default') {
                 root.classList.add(`skin-${interfaceTheme}`);
             }
-            if (customizations.wallpaper === 'checker') root.classList.add('pattern-checker');
-            if (customizations.card_style === 'flat') root.classList.add('card-flat');
+            const dashboardStyle = customizations.dashboard_style
+                || customizations.card_style
+                || customizations.wallpaper;
+            if (dashboardStyle === 'checker') root.classList.add('pattern-checker');
+            if (dashboardStyle === 'flat') root.classList.add('card-flat');
         }
 
         function renderShop() {
@@ -3353,21 +3370,31 @@
             if (!container) return;
             const unlockedItems = accountProfile?.unlocked_items || [];
             const customizations = accountProfile?.customizations || {};
-            container.innerHTML = SHOP_CATALOG.map(item => {
-                const unlocked = unlockedItems.includes(item.id);
-                const equipped = customizations[item.category] === item.value;
-                const qrCosmetic = item.category.startsWith('qr_');
-                const action = unlocked
-                    ? `<button type="button" onclick="${equipped ? 'unequipCosmetic' : 'equipCosmetic'}('${item.id}')" class="mt-4 w-full bg-indigo-700 px-3 py-2 text-xs font-bold text-white">${equipped ? 'Unequip' : qrCosmetic ? 'Equip / Decorate' : 'Equip'}</button>`
-                    : `<button type="button" onclick="buyCosmetic('${item.id}')" class="mt-4 w-full bg-emerald-700 px-3 py-2 text-xs font-bold text-white">${accountUser ? `${item.cost} coins · Unlock` : `Sign in to unlock · ${item.cost}`}</button>`;
-                return `<article class="shop-item" data-equipped="${equipped}">
-                    <div class="flex items-start justify-between gap-3">
-                        <div><h2 class="text-xl font-bold text-slate-900">${item.name}</h2><p class="mt-2 text-xs leading-relaxed text-slate-600">${item.description}</p></div>
-                        <span class="grid h-10 w-10 shrink-0 place-items-center border-2 border-slate-800 bg-amber-200 text-slate-900"><i class="fa-solid ${item.icon}" aria-hidden="true"></i></span>
-                    </div>
-                    <p class="pixel-label mt-4 text-[9px] text-slate-500">${equipped ? 'EQUIPPED' : unlocked ? 'UNLOCKED' : `${item.cost} COINS`}</p>
-                    ${action}
-                </article>`;
+            container.innerHTML = COSMETIC_GROUPS.map(group => {
+                const cards = SHOP_CATALOG
+                    .filter(item => group.categories.includes(item.category))
+                    .map(item => {
+                        const owned = unlockedItems.includes(item.id);
+                        const equipped = isCosmeticEquipped(item, customizations);
+                        const action = owned
+                            ? `<button type="button" onclick="${equipped ? 'unequipCosmetic' : 'equipCosmetic'}('${item.id}')" class="mt-4 w-full bg-indigo-700 px-3 py-2 text-xs font-bold text-white">${equipped ? 'Equipped · Unequip' : 'Equip'}</button>`
+                            : `<button type="button" onclick="buyCosmetic('${item.id}')" class="mt-4 w-full bg-emerald-700 px-3 py-2 text-xs font-bold text-white">${accountUser ? `${item.cost} coins · Unlock` : `Sign in to unlock · ${item.cost}`}</button>`;
+                        return `<article class="shop-item" data-equipped="${equipped}">
+                            <div class="flex items-start justify-between gap-3">
+                                <div><h3 class="text-xl font-bold text-slate-900">${item.name}</h3><p class="mt-2 text-xs leading-relaxed text-slate-600">${item.description}</p></div>
+                                <span class="grid h-10 w-10 shrink-0 place-items-center border-2 border-slate-800 bg-amber-200 text-slate-900"><i class="fa-solid ${item.icon}" aria-hidden="true"></i></span>
+                            </div>
+                            <p class="pixel-label mt-4 text-[9px] text-slate-500">${equipped ? 'EQUIPPED' : owned ? 'OWNED' : `${item.cost} COINS`}</p>
+                            ${action}
+                        </article>`;
+                    }).join('');
+                return `<section class="shop-category-group">
+                    <header class="mb-3 border-b-2 border-slate-200 pb-2">
+                        <h2 class="text-xl font-bold text-slate-900">${group.title}</h2>
+                        <p class="mt-1 text-xs text-slate-600">${group.description}</p>
+                    </header>
+                    <div class="grid gap-3 sm:grid-cols-2">${cards}</div>
+                </section>`;
             }).join('');
             renderMembership();
         }
@@ -3380,30 +3407,42 @@
                 return;
             }
 
-            const themes = SHOP_CATALOG.filter(item => item.category === 'theme');
-            const unlockedThemes = themes.filter(item => (accountProfile.unlocked_items || []).includes(item.id));
-            const activeTheme = accountProfile.customizations?.theme;
-            const activeItem = themes.find(item => item.value === activeTheme);
-            const currentTheme = activeItem
-                ? `<div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 border-2 border-indigo-200 bg-indigo-50 p-3"><p class="text-xs font-semibold text-indigo-950">${activeItem.name} is currently equipped.</p><button type="button" onclick="resetInterfaceTheme()" class="border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-100">Restore default interface</button></div>`
-                : `<p class="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">Default Locatelly interface is currently active.</p>`;
-            if (!unlockedThemes.length) {
-                container.innerHTML = `${currentTheme}<p class="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Unlock an interface theme in the Cosmetic Shop to change the app’s menus, cards, buttons, and panels.</p>`;
-                return;
-            }
-
-            const cards = unlockedThemes.map(item => {
-                const equipped = activeTheme === item.value;
-                const colors = item.preview || ['#1e293b', '#a5b4fc'];
-                return `<article class="border-2 border-slate-200 bg-white p-4">
-                    <div class="flex items-start justify-between gap-3">
-                        <div><h3 class="font-bold text-slate-900">${item.name}</h3><p class="mt-1 text-xs text-slate-600">${item.description}</p></div>
-                        <span class="flex shrink-0 gap-1" aria-label="Theme preview"><span class="h-6 w-6 border border-slate-400" style="background:${colors[0]}"></span><span class="h-6 w-6 border border-slate-400" style="background:${colors[1]}"></span></span>
-                    </div>
-                    <button type="button" ${equipped ? 'disabled' : ''} onclick="equipCosmetic('${item.id}')" class="mt-4 w-full bg-indigo-700 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-60">${equipped ? 'Currently equipped' : `Equip ${item.name}`}</button>
-                </article>`;
+            const unlockedItems = accountProfile.unlocked_items || [];
+            const customizations = accountProfile.customizations || {};
+            container.innerHTML = COSMETIC_GROUPS.map(group => {
+                const ownedItems = SHOP_CATALOG.filter(item =>
+                    group.categories.includes(item.category) && unlockedItems.includes(item.id)
+                );
+                const equippedItem = ownedItems.find(item => isCosmeticEquipped(item, customizations));
+                const ownedCards = ownedItems.length
+                    ? ownedItems.map(item => {
+                        const equipped = isCosmeticEquipped(item, customizations);
+                        const colors = item.preview || (group.id === 'qr_design'
+                            ? ['#ffffff', item.value === 'mint' ? '#0f766e' : '#2563eb']
+                            : ['#1e293b', '#a5b4fc']);
+                        return `<article class="shop-item" data-equipped="${equipped}">
+                            <div class="flex items-start justify-between gap-3">
+                                <div><h3 class="font-bold text-slate-900">${item.name}</h3><p class="mt-1 text-xs text-slate-600">${item.description}</p></div>
+                                <span class="flex shrink-0 gap-1" aria-label="Cosmetic preview"><span class="h-6 w-6 border border-slate-400" style="background:${colors[0]}"></span><span class="h-6 w-6 border border-slate-400" style="background:${colors[1]}"></span></span>
+                            </div>
+                            ${equipped
+                                ? `<div class="mt-3 flex flex-wrap items-center justify-between gap-2"><span class="pixel-label text-[9px] text-emerald-700">EQUIPPED</span><button type="button" onclick="unequipCosmetic('${item.id}')" class="border-2 border-slate-400 bg-white px-3 py-2 text-xs font-bold text-slate-800">Unequip</button></div>`
+                                : `<button type="button" onclick="equipCosmetic('${item.id}')" class="mt-3 w-full bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Equip</button>`}
+                        </article>`;
+                    }).join('')
+                    : `<p class="border-2 border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">No ${group.title.toLowerCase()} owned yet. Unlock one in the Cosmetic Shop.</p>`;
+                const status = equippedItem
+                    ? `<p class="text-xs font-semibold text-indigo-950">${equippedItem.name} is currently equipped.</p>`
+                    : `<p class="text-xs text-slate-600">Default ${group.title.toLowerCase()} look is active.</p>`;
+                return `<section class="space-y-3">
+                    <header class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-200 pb-2">
+                        <div><h3 class="text-lg font-bold text-slate-900">${group.title}</h3><p class="text-xs text-slate-600">${group.description}</p></div>
+                        <button type="button" ${equippedItem ? '' : 'disabled'} onclick="resetCosmeticCategory('${group.id}')" class="border-2 border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-900 disabled:cursor-not-allowed disabled:opacity-50">Return to default</button>
+                    </header>
+                    <p>${status}</p>
+                    <div class="grid gap-3 sm:grid-cols-2">${ownedCards}</div>
+                </section>`;
             }).join('');
-            container.innerHTML = `${currentTheme}${cards}`;
         }
 
         async function openInterfaceCustomizer() {
@@ -3482,25 +3521,30 @@
             }
         }
 
-        async function resetInterfaceTheme() {
+        async function resetCosmeticCategory(category) {
             try {
                 const accessToken = await getAccountAccessToken();
-                if (!accessToken) throw new Error('Sign in to change your interface.');
+                if (!accessToken) throw new Error('Sign in to reset your cosmetics.');
                 const response = await fetch('/api/account/profile', {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-                    body: JSON.stringify({ action: 'reset_theme' })
+                    body: JSON.stringify({ action: 'reset_category', category })
                 });
                 const result = await response.json().catch(() => ({}));
-                if (!response.ok || !result.profile) throw new Error(result.error || 'Could not restore the default interface.');
+                if (!response.ok || !result.profile) throw new Error(result.error || 'Could not restore the default category look.');
                 accountProfile = { ...accountProfile, ...result.profile };
                 updateAccountUI();
                 applyAccountCustomizations();
                 renderShop();
-                showToast('Default Locatelly interface restored.', 'success');
+                refreshCosmeticQrPreviews();
+                showToast('Default category look restored.', 'success');
             } catch (error) {
-                showToast(error.message || 'Could not restore the default interface.', 'warning');
+                showToast(error.message || 'Could not restore the default category look.', 'warning');
             }
+        }
+
+        async function resetInterfaceTheme() {
+            await resetCosmeticCategory('theme');
         }
 
         function renderMembership() {
@@ -6483,25 +6527,33 @@
             return { dark: '#000000', light: '#ffffff' };
         }
 
+        function getQrDesign(customizations = accountProfile?.customizations || {}) {
+            return customizations.qr_design
+                || customizations.qr_frame
+                || customizations.qr_palette
+                || customizations.qr_corner
+                || customizations.qr_badge
+                || '';
+        }
+
         function getQrFrameColor(customizations = accountProfile?.customizations || {}) {
-            if (customizations.qr_frame === 'blue') return '#2563eb';
-            if (customizations.qr_palette === 'mint') return '#0f766e';
+            const design = getQrDesign(customizations);
+            if (design === 'blue') return '#2563eb';
+            if (design === 'mint') return '#0f766e';
             return '#1e293b';
         }
 
         function styleQrContainer(container) {
             const customizations = accountProfile?.customizations || {};
+            const qrDesign = getQrDesign(customizations);
             container.style.position = 'relative';
             container.style.display = 'inline-flex';
             container.style.alignItems = 'center';
             container.style.justifyContent = 'center';
             container.style.padding = '16px';
-            container.style.border = `5px ${customizations.qr_corner === 'soft' ? 'double' : 'solid'} ${getQrFrameColor(customizations)}`;
+            container.style.border = `5px ${qrDesign === 'soft' ? 'double' : 'solid'} ${getQrFrameColor(customizations)}`;
             container.style.setProperty('background-color', '#ffffff', 'important');
-            const hasMintPaletteAndBlueFrame = customizations.qr_palette === 'mint' && customizations.qr_frame === 'blue';
-            container.style.outline = hasMintPaletteAndBlueFrame ? '3px solid #a7f3d0' : '';
-            container.style.outlineOffset = hasMintPaletteAndBlueFrame ? '3px' : '';
-            if (customizations.qr_badge === 'star') container.dataset.qrBadge = 'star';
+            if (qrDesign === 'star') container.dataset.qrBadge = 'star';
             else delete container.dataset.qrBadge;
         }
 
@@ -6742,20 +6794,9 @@
             context.fillRect(x - 20, y - 20, source.width + 40, source.height + 40);
             context.drawImage(source, x, y);
             const customizations = accountProfile?.customizations || {};
+            const qrDesign = getQrDesign(customizations);
             context.strokeStyle = getQrFrameColor(customizations);
-            if (customizations.qr_palette === 'mint' && customizations.qr_frame === 'blue') {
-                context.strokeStyle = '#a7f3d0';
-                context.lineWidth = 4;
-                const paletteInset = customizations.qr_corner === 'soft' ? 36 : 28;
-                context.strokeRect(
-                    x - paletteInset,
-                    y - paletteInset,
-                    source.width + paletteInset * 2,
-                    source.height + paletteInset * 2
-                );
-                context.strokeStyle = getQrFrameColor(customizations);
-            }
-            if (customizations.qr_corner === 'soft') {
+            if (qrDesign === 'soft') {
                 context.lineWidth = 4;
                 context.strokeRect(x - 28, y - 28, source.width + 56, source.height + 56);
                 context.strokeRect(x - 20, y - 20, source.width + 40, source.height + 40);
@@ -6763,7 +6804,7 @@
                 context.lineWidth = 5;
                 context.strokeRect(x - 20, y - 20, source.width + 40, source.height + 40);
             }
-            if (customizations.qr_badge === 'star') {
+            if (qrDesign === 'star') {
                 const badgeX = x + source.width + 48;
                 const badgeY = y - 48;
                 context.save();

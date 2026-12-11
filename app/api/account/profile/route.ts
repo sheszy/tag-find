@@ -230,6 +230,26 @@ export async function PATCH(request: Request) {
     }
   }
 
+  if (body.action === "reset_category") {
+    if (!["theme", "dashboard_style", "qr_design"].includes(String(body.category))) {
+      return NextResponse.json({ error: "Choose a valid cosmetic category." }, { status: 400 });
+    }
+    try {
+      const user = await requireSupabaseUser(request);
+      const rows = await supabaseRest<Array<{ customizations: Record<string, string> }>>(
+        "rpc/reset_tag_cosmetic_category",
+        {
+          method: "POST",
+          body: JSON.stringify({ p_user_id: user.id, p_category: String(body.category) }),
+        },
+      );
+      if (!rows[0]) throw new Error("Your Locatelly profile could not be updated.");
+      return NextResponse.json({ profile: { customizations: rows[0].customizations } });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
+
   if (
     !["purchase", "equip", "unequip"].includes(String(body.action)) ||
     typeof body.cosmeticId !== "string" ||
