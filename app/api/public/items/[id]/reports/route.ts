@@ -192,6 +192,58 @@ export async function GET(
 
 }
 
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  if (!uuidPattern.test(id)) {
+    return NextResponse.json({ error: "Item not found." }, { status: 404 });
+  }
+
+  const ownerToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null;
+  if (!hasValidOwnerToken(ownerToken)) {
+    return NextResponse.json({ error: "Owner authorization required." }, { status: 401 });
+  }
+
+  let reportId: unknown;
+  try {
+    const body: unknown = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+    reportId = "reportId" in body ? body.reportId : undefined;
+  } catch {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+  if (typeof reportId !== "string" || !uuidPattern.test(reportId)) {
+    return NextResponse.json({ error: "Choose a valid finder report." }, { status: 400 });
+  }
+
+  try {
+    const result = await supabaseRest<Array<{ deleted: boolean }>>(
+      "rpc/delete_owner_finder_report",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          p_item_id: id,
+          p_report_id: reportId,
+          p_owner_token_hash: hashOwnerToken(ownerToken),
+        }),
+      },
+    );
+    if (!result[0]?.deleted) {
+      return NextResponse.json({ error: "Owner authorization failed." }, { status: 403 });
+    }
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not delete the finder report.";
+    const status = error instanceof BackendNotConfiguredError ? 503
+      : error instanceof SupabaseRequestError ? error.status : 502;
+    return NextResponse.json({ error: message }, { status });
+  }
+}
+
 function toFinderReportResponse(row: ReportRow): FinderReportResponse {
   const { note, notes, ...report } = row;
   return { ...report, notes: note ?? notes ?? "" };

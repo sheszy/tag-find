@@ -2092,6 +2092,17 @@
         // Global State
         let items = JSON.parse(localStorage.getItem('locatelly_items')) || DEFAULT_ITEMS;
         let alerts = JSON.parse(localStorage.getItem('locatelly_alerts')) || DEFAULT_ALERTS;
+        const DELETED_REPORT_IDS_KEY = 'locatelly_deleted_report_ids';
+        let deletedReportIds = new Set();
+        try {
+            const storedDeletedReportIds = JSON.parse(localStorage.getItem(DELETED_REPORT_IDS_KEY) || '[]');
+            if (Array.isArray(storedDeletedReportIds)) {
+                deletedReportIds = new Set(storedDeletedReportIds.filter(id => typeof id === 'string'));
+            }
+        } catch (error) {
+            console.warn('Could not load deleted finder report IDs:', error);
+        }
+        alerts = alerts.filter(alert => !deletedReportIds.has(alert.id));
         const sampleItemIds = new Set(['item-101', 'item-102']);
         const savedItemCount = items.length;
         const savedAlertCount = alerts.length;
@@ -4038,6 +4049,15 @@
                 ? { ...alert, messages: [] }
                 : alert);
             localStorage.setItem('locatelly_alerts', JSON.stringify(persistedAlerts));
+            localStorage.setItem(DELETED_REPORT_IDS_KEY, JSON.stringify(Array.from(deletedReportIds).slice(-1000)));
+        }
+
+        function rememberDeletedReportId(reportId) {
+            deletedReportIds.add(reportId);
+            while (deletedReportIds.size > 1000) {
+                deletedReportIds.delete(deletedReportIds.values().next().value);
+            }
+            localStorage.setItem(DELETED_REPORT_IDS_KEY, JSON.stringify(Array.from(deletedReportIds)));
         }
 
         function savePartnerRecords() {
@@ -4221,6 +4241,7 @@
                 }
                 const result = await response.json();
                 for (const report of result.reports || []) {
+                    if (deletedReportIds.has(report.id)) continue;
                     const timestamp = new Date(report.created_at);
                     const displayTime = timestamp.toLocaleString();
                     if (!alerts.some(alert => alert.id === report.id)) {
@@ -6517,10 +6538,45 @@
         }
 
         // Delete Alert Log
-        function deleteAlert(alertId) {
-            alerts = alerts.filter(a => a.id !== alertId);
+        async function deleteAlert(alertId) {
+            const alert = alerts.find(entry => entry.id === alertId);
+            if (!alert) return;
+
+            rememberDeletedReportId(alertId);
+            alerts = alerts.filter(entry => entry.id !== alertId);
             saveData();
             renderDashboard();
+
+            if (!alert.remoteReport) return;
+
+            const item = items.find(entry => entry.id === alert.itemId);
+            if (!item?.publicId || !item.ownerAccessToken) {
+                deletedReportIds.delete(alertId);
+                alerts = [alert, ...alerts];
+                saveData();
+                renderDashboard();
+                showToast('Could not delete the cloud finder report because its owner authorization is unavailable.', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/public/items/${encodeURIComponent(item.publicId)}/reports`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${item.ownerAccessToken}`
+                    },
+                    body: JSON.stringify({ reportId: alertId })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Could not delete this finder report.');
+            } catch (error) {
+                deletedReportIds.delete(alertId);
+                alerts = [alert, ...alerts.filter(entry => entry.id !== alertId)];
+                saveData();
+                renderDashboard();
+                showToast(error.message || 'Could not delete this finder report.', 'error');
+            }
         }
 
         function getQrPalette() {
